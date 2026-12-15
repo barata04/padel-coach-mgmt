@@ -1,4 +1,4 @@
 {
   "extends": "@padel-coach-mgmt/tsconfig/base.json",
-  "include": ["src", "test", "vitest.config.ts", "vitest.bench.config.ts"]
+  "include": ["src", "test", "vitest.config.ts"]
 }

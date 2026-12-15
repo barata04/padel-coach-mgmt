@@ -63,10 +63,12 @@ describe("void / undo", () => {
   });
 
   it("rejects voiding an earlier point when later points would fall after the end", () => {
-    // Best of 1: 5-0, then the last game is won 40-15 (AABAA). Voiding its B point ends
-    // the match one point earlier, so the final A would come after the match is over.
-    const l = log().start().games("AAAAA").points("AABAA");
-    const bPoint = l.events.at(-3)?.id;
+    // Best of 1: 4-0, game 5 won via deuce (AAABBBAA: five A points), then a love game →
+    // 6-0. Voiding one B point means game 5 ends at 40-30 → game with an A point to spare,
+    // which spills into game 6; the match then ends one point early and the last A point
+    // would come after the end.
+    const l = log().start().games("AAAA").points("AAABBBAA").games("A");
+    const bPoint = l.events.at(-7)?.id;
     expectError(fmt({ bestOf: 1 }), l.void(bPoint), "MATCH_FINISHED");
   });
 

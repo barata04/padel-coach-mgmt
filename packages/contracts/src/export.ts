@@ -1,5 +1,6 @@
 // The match export file (S2 D7). It is a contract: S3 must accept version 1 as it is.
 import { z } from "zod";
+import type { MatchRecord as MatchRecordT, StoredEvent as StoredEventT } from "./match.ts";
 import { MatchRecord, Player, StoredEvent } from "./match.ts";
 
 export const MATCH_EXPORT_KIND = "padel-coach-mgmt.match";
@@ -34,4 +35,7 @@ export const MatchExportV1 = z
       eventIds.add(e.event.id);
     });
   });
-export type MatchExportV1 = z.infer<typeof MatchExportV1>;
+export type MatchExportV1 = Omit<z.infer<typeof MatchExportV1>, "match" | "events"> & {
+  readonly match: MatchRecordT;
+  readonly events: readonly StoredEventT[];
+};

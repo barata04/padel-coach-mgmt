@@ -68,7 +68,9 @@ export const MatchEvent = z.discriminatedUnion("type", [
     winner: Team.optional(),
   }),
 ]);
-export type MatchEvent = z.infer<typeof MatchEvent>;
+/** Parsed events are the engine's events (checked below). */
+export type MatchEvent = Engine.MatchEvent;
+export type MatchFormat = Engine.MatchFormat;
 
 /** A player in the local players list. */
 export const Player = z.object({
@@ -103,7 +105,9 @@ export const MatchRecord = z
     message: "The four players must be different",
     path: ["pairB"],
   });
-export type MatchRecord = z.infer<typeof MatchRecord>;
+export type MatchRecord = Omit<z.infer<typeof MatchRecord>, "format"> & {
+  readonly format: Engine.MatchFormat;
+};
 
 /** One event of a match's append-only log, with its position and origin. */
 export const StoredEvent = z.object({
@@ -113,7 +117,9 @@ export const StoredEvent = z.object({
   deviceId: Id,
   event: MatchEvent,
 });
-export type StoredEvent = z.infer<typeof StoredEvent>;
+export type StoredEvent = Omit<z.infer<typeof StoredEvent>, "event"> & {
+  readonly event: Engine.MatchEvent;
+};
 
 // ---------- compile-time checks against the engine's types ----------
 type Equal<X, Y> =
@@ -122,6 +128,8 @@ type Expect<T extends true> = T;
 
 const _event: z.ZodType<Engine.MatchEvent> = MatchEvent;
 const _format: z.ZodType<Engine.MatchFormat> = MatchFormat;
-export type _EventTypesMatch = Expect<Equal<MatchEvent["type"], Engine.MatchEvent["type"]>>;
+export type _EventTypesMatch = Expect<
+  Equal<z.infer<typeof MatchEvent>["type"], Engine.MatchEvent["type"]>
+>;
 void _event;
 void _format;

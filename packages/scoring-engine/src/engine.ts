@@ -11,10 +11,12 @@ import type {
   MatchFormat,
   MatchState,
   Milestone,
+  PlayerRef,
   PointRecord,
   PressureFlags,
   ReplayOutput,
   Result,
+  ServeOrder,
   SetScore,
   Team,
   TeamScore,
@@ -61,11 +63,32 @@ const isDecidingSet = (f: MatchFormat, setsWon: TeamScore): boolean => {
   return setsWon.A === needed && setsWon.B === needed;
 };
 
-/** Server for the next point, from the rotation slot and (in a tiebreak) the points played. */
-function computeServer(s: MatchState): MatchState["server"] {
-  if (!s.serveOrder) return null;
+/** Rotation slot serving the next point: the game's slot plus the tiebreak offset. */
+function currentSlot(s: MatchState): number {
   const tbPoints = s.isTieBreak ? s.game.pointsA + s.game.pointsB : 0;
-  return serverAt(s.serveOrder, s.engine.serverIndex + tieBreakServeOffset(tbPoints));
+  return s.engine.serverIndex + tieBreakServeOffset(tbPoints);
+}
+
+/** Server for the next point. */
+function computeServer(s: MatchState): MatchState["server"] {
+  return s.serveOrder ? serverAt(s.serveOrder, currentSlot(s)) : null;
+}
+
+/**
+ * A server choice window is open (spec §4.4): before the first point of game 1 or 2 of a set,
+ * or before point 1 or 2 of a match tiebreak. A regular set's tiebreak has none.
+ */
+function choiceWindowOpen(s: MatchState): boolean {
+  if (s.status !== "in_progress" || s.sets.length === 0) return false;
+  const points = s.game.pointsA + s.game.pointsB;
+  if (s.isMatchTieBreak) return points <= 1;
+  const { games } = currentSet(s);
+  return !s.isTieBreak && points === 0 && games.A + games.B <= 1;
+}
+
+function computeServerChoiceDue(s: MatchState): Team | null {
+  if (!s.server || !choiceWindowOpen(s) || s.engine.serverChosenAt === s.pointCount) return null;
+  return teamOf(s.server);
 }
 
 // ---------------------------------------------------------------------------
@@ -89,8 +112,9 @@ export function initialState(format: MatchFormat): MatchState {
     serveOrder: null,
     sides: null,
     flags: NO_FLAGS,
+    serverChoiceDue: null,
     pointCount: 0,
-    engine: { serverIndex: 0, log: [], seen: {}, voided: [] },
+    engine: { serverIndex: 0, log: [], seen: {}, voided: [], serverChosenAt: -1 },
   };
 }
 
@@ -292,7 +316,12 @@ function computeFlags(s: MatchState): PressureFlags {
   };
 }
 
-const withFlags = (s: MatchState): MatchState => ({ ...s, flags: computeFlags(s) });
+/** Recomputes what is derived for the next point: pressure flags and the server choice due. */
+const withFlags = (s: MatchState): MatchState => ({
+  ...s,
+  flags: computeFlags(s),
+  serverChoiceDue: computeServerChoiceDue(s),
+});
 
 // ---------------------------------------------------------------------------
 // apply / replay
@@ -365,7 +394,11 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
         isMatchTieBreak: matchTieBreak,
         serveOrder: e.serveOrder,
         sides: e.startSide,
-        engine: { ...s.engine, serverIndex: e.serveOrder.indexOf(e.firstServer) },
+        engine: {
+          ...s.engine,
+          serverIndex: e.serveOrder.indexOf(e.firstServer),
+          serverChosenAt: s.pointCount,
+        },
       };
       return ok(withFlags(withGame(started, ZERO)), []);
     }
@@ -448,6 +481,7 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
         winner: e.winner ?? null,
         endReason: e.reason,
         flags: NO_FLAGS,
+        serverChoiceDue: null,
       };
       const milestones: Milestone[] = e.winner
         ? [{ type: "MatchWon", team: e.winner, reason: e.reason }]
@@ -455,10 +489,52 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
       return ok(ended, milestones);
     }
 
+    case "ServerChosen": {
+      if (s.status !== "in_progress")
+        return fail("MATCH_NOT_STARTED", e.id, "The match has not started");
+      if (!choiceWindowOpen(s)) {
+        return fail(
+          "SERVER_CHOICE_CLOSED",
+          e.id,
+          "The server can only be chosen before game 1 or 2 of a set, or point 1 or 2 of a match tiebreak",
+        );
+      }
+      const dueTeam = teamOf(s.server as NonNullable<MatchState["server"]>);
+      if (teamOf(e.player) !== dueTeam) {
+        return fail(
+          "WRONG_PAIR_TO_SERVE",
+          e.id,
+          `Team ${dueTeam} is due to serve, not ${e.player}`,
+        );
+      }
+      // Swap the chosen player with their partner in the rotation; the pair order is unchanged.
+      const order = [...(s.serveOrder as NonNullable<MatchState["serveOrder"]>)] as PlayerRef[];
+      const slot = currentSlot(s) % 4;
+      const partnerSlot = (slot + 2) % 4;
+      if (order[slot] !== e.player) {
+        order[partnerSlot] = order[slot] as PlayerRef;
+        order[slot] = e.player;
+      }
+      const chosen: MatchState = {
+        ...s,
+        serveOrder: order as unknown as ServeOrder,
+        engine: { ...s.engine, serverChosenAt: s.pointCount },
+      };
+      return ok(withFlags({ ...chosen, server: computeServer(chosen) }), []);
+    }
+
     case "PointVoided":
       return voidPoint(s, e, ledger);
   }
 }
+
+/** Event types `PointVoided` may target (spec §4.7, decision 14). */
+const UNDOABLE: ReadonlySet<MatchEvent["type"]> = new Set([
+  "PointPlayed",
+  "ServerChosen",
+  "ServeOrderChanged",
+  "SidesCorrected",
+]);
 
 function voidPoint(
   s: MatchState,
@@ -472,8 +548,12 @@ function voidPoint(
   if (ledger.isVoided(e.targetEventId)) {
     return fail("TARGET_ALREADY_VOIDED", e.id, `Event ${e.targetEventId} is already voided`);
   }
-  if (targetType !== "PointPlayed") {
-    return fail("INVALID_VOID_TARGET", e.id, `Only points can be voided, not ${targetType}`);
+  if (!UNDOABLE.has(targetType)) {
+    return fail(
+      "INVALID_VOID_TARGET",
+      e.id,
+      `Only points and corrections can be voided, not ${targetType}`,
+    );
   }
   const log = ledger.log().filter((x) => x.id !== e.targetEventId);
   const rebuilt = run(s.format, log);
@@ -528,6 +608,7 @@ function run(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayO
     log,
     seen: Object.fromEntries(seen),
     voided,
+    serverChosenAt: state.engine.serverChosenAt,
   };
   return { ok: true, state: { ...state, engine }, milestones, points };
 }

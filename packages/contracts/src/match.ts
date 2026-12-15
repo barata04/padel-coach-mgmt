@@ -1,0 +1,135 @@
+// Zod schemas for the scoring engine's shapes and the locally stored match (S2 D7; S1 §2).
+// The compile-time checks at the bottom keep them in step with the engine's types.
+import type * as Engine from "@padel-coach-mgmt/scoring-engine";
+import { z } from "zod";
+
+const Id = z.string().min(1).max(64);
+const IsoDateTime = z.iso.datetime({ offset: true });
+
+export const Team = z.enum(["A", "B"]);
+export const PlayerRef = z.enum(["A1", "A2", "B1", "B2"]);
+export const Side = z.enum(["left", "right"]);
+export const Sides = z.object({ A: Side });
+export const ServeOrder = z.tuple([PlayerRef, PlayerRef, PlayerRef, PlayerRef]);
+export const DeuceMode = z.enum(["advantage", "golden_point", "star_point"]);
+
+export const FinalSet = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("standard") }),
+  z.object({ kind: z.literal("advantage_set") }),
+  z.object({ kind: z.literal("match_tiebreak"), points: z.union([z.literal(7), z.literal(10)]) }),
+]);
+
+export const MatchFormat = z
+  .object({
+    bestOf: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+    gamesPerSet: z.int().min(1).max(12),
+    tieBreakAt: z.int().min(1).max(12).nullable(),
+    tieBreakPoints: z.int().min(1).max(21),
+    deuceMode: DeuceMode,
+    finalSet: FinalSet,
+  })
+  .refine((f) => f.tieBreakAt === null || f.tieBreakAt <= f.gamesPerSet, {
+    message: "tieBreakAt must not exceed gamesPerSet",
+    path: ["tieBreakAt"],
+  });
+
+export const PointDetail = z.object({
+  outcome: z.enum(["winner", "unforced_error", "forced_error", "double_fault", "ace"]).optional(),
+  byPlayer: PlayerRef.optional(),
+  shotType: z.string().max(64).optional(),
+  zone: z.string().max(64).optional(),
+  receiver: PlayerRef.optional(),
+});
+
+export const MatchEndReason = z.enum(["retired", "walkover", "abandoned", "time_limit"]);
+
+export const MatchEvent = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("MatchStarted"),
+    id: Id,
+    firstServer: PlayerRef,
+    serveOrder: ServeOrder,
+    startSide: Sides,
+  }),
+  z.object({
+    type: z.literal("PointPlayed"),
+    id: Id,
+    winner: Team,
+    detail: PointDetail.optional(),
+  }),
+  z.object({ type: z.literal("PointVoided"), id: Id, targetEventId: Id }),
+  z.object({ type: z.literal("ServerChosen"), id: Id, player: PlayerRef }),
+  z.object({ type: z.literal("ServeOrderChanged"), id: Id, serveOrder: ServeOrder }),
+  z.object({ type: z.literal("SidesCorrected"), id: Id, sides: Sides }),
+  z.object({
+    type: z.literal("MatchEnded"),
+    id: Id,
+    reason: MatchEndReason,
+    winner: Team.optional(),
+  }),
+]);
+/** Parsed events are the engine's events (checked below). */
+export type MatchEvent = Engine.MatchEvent;
+export type MatchFormat = Engine.MatchFormat;
+
+/** A player in the local players list. */
+export const Player = z.object({
+  id: Id,
+  displayName: z.string().trim().min(1).max(60),
+  isGuest: z.boolean(),
+  createdAt: IsoDateTime,
+});
+export type Player = z.infer<typeof Player>;
+
+/** Two player ids: slot 1 and slot 2 of a pair (A1/A2 or B1/B2 in the engine). */
+export const PairPlayers = z.tuple([Id, Id]);
+
+/**
+ * A match as stored on the device. Its status and score are never stored: they are derived
+ * from its events (ADR-001). A match with no events is scheduled and may still be edited.
+ */
+export const MatchRecord = z
+  .object({
+    id: Id,
+    format: MatchFormat,
+    pairA: PairPlayers,
+    pairB: PairPlayers,
+    context: z.enum(["friendly", "league", "tournament"]),
+    venue: z.string().trim().max(80).optional(),
+    court: z.string().trim().max(40).optional(),
+    scheduledAt: IsoDateTime.optional(),
+    createdAt: IsoDateTime,
+    updatedAt: IsoDateTime,
+  })
+  .refine((m) => new Set([...m.pairA, ...m.pairB]).size === 4, {
+    message: "The four players must be different",
+    path: ["pairB"],
+  });
+export type MatchRecord = Omit<z.infer<typeof MatchRecord>, "format"> & {
+  readonly format: Engine.MatchFormat;
+};
+
+/** One event of a match's append-only log, with its position and origin. */
+export const StoredEvent = z.object({
+  matchId: Id,
+  seq: z.int().min(1),
+  createdAt: IsoDateTime,
+  deviceId: Id,
+  event: MatchEvent,
+});
+export type StoredEvent = Omit<z.infer<typeof StoredEvent>, "event"> & {
+  readonly event: Engine.MatchEvent;
+};
+
+// ---------- compile-time checks against the engine's types ----------
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
+type Expect<T extends true> = T;
+
+const _event: z.ZodType<Engine.MatchEvent> = MatchEvent;
+const _format: z.ZodType<Engine.MatchFormat> = MatchFormat;
+export type _EventTypesMatch = Expect<
+  Equal<z.infer<typeof MatchEvent>["type"], Engine.MatchEvent["type"]>
+>;
+void _event;
+void _format;

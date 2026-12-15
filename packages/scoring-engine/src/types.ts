@@ -54,7 +54,10 @@ export type MatchEvent =
       readonly winner: Team;
       readonly detail?: PointDetail;
     }
+  /** Undo. The target is a PointPlayed, ServerChosen, ServeOrderChanged or SidesCorrected. */
   | { readonly type: "PointVoided"; readonly id: string; readonly targetEventId: string }
+  /** Which player of the pair due to serve serves now; only in a server choice window (spec §4.4). */
+  | { readonly type: "ServerChosen"; readonly id: string; readonly player: PlayerRef }
   | { readonly type: "ServeOrderChanged"; readonly id: string; readonly serveOrder: ServeOrder }
   | { readonly type: "SidesCorrected"; readonly id: string; readonly sides: Sides }
   | {
@@ -111,6 +114,8 @@ export interface EngineInternals {
   readonly seen: Readonly<Record<string, MatchEvent["type"]>>;
   /** Ids of voided events. */
   readonly voided: readonly string[];
+  /** `pointCount` when the server was last chosen (MatchStarted or ServerChosen); -1 = never. */
+  readonly serverChosenAt: number;
 }
 
 export interface MatchState {
@@ -131,6 +136,11 @@ export interface MatchState {
   readonly serveOrder: ServeOrder | null;
   readonly sides: Sides | null;
   readonly flags: PressureFlags;
+  /**
+   * The pair whose server must be chosen now (a server choice window is open and no choice
+   * was made in it yet), else `null`. The engine does not enforce it; the UI does (spec §4.4).
+   */
+  readonly serverChoiceDue: Team | null;
   /** Effective points played in the match. */
   readonly pointCount: number;
   readonly engine: EngineInternals;
@@ -203,7 +213,9 @@ export type ErrorCode =
   | "SERVE_ORDER_CHANGE_MID_SET"
   | "INVALID_SERVE_ORDER"
   | "WINNER_REQUIRED"
-  | "DUPLICATE_EVENT_ID";
+  | "DUPLICATE_EVENT_ID"
+  | "SERVER_CHOICE_CLOSED"
+  | "WRONG_PAIR_TO_SERVE";
 
 export interface EngineError {
   readonly code: ErrorCode;

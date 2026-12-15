@@ -8,12 +8,15 @@ import {
   type MatchFormat,
   type MatchState,
   type Milestone,
+  type PlayerRef,
   type PointRecord,
   type Result,
   replay,
   type Team,
 } from "../src/index.ts";
 import { pseudoRandomWinners, score } from "./helpers.ts";
+
+const team = (p: string) => p[0] as Team;
 
 // ---------- arbitraries ----------
 
@@ -39,8 +42,11 @@ const formatArb: fc.Arbitrary<MatchFormat> = fc
     tieBreakAt: tieBreak === null ? null : Math.min(tieBreak, rest.gamesPerSet),
   }));
 
-/** 'A' / 'B' = a point for that team; 'U' = undo (void) the latest effective point. */
-const opsArb = fc.array(fc.constantFrom("A", "B", "A", "B", "U"), { maxLength: 300 });
+/**
+ * 'A' / 'B' = a point for that team; 'U' = undo the latest effective point or server choice;
+ * 'C1' / 'C2' = choose player 1 / 2 of the pair due to serve (skipped outside a window).
+ */
+const opsArb = fc.array(fc.constantFrom("A", "B", "A", "B", "U", "C1", "C2"), { maxLength: 300 });
 
 const START: MatchEvent = {
   type: "MatchStarted",
@@ -54,17 +60,24 @@ const START: MatchEvent = {
 function buildLog(format: MatchFormat, ops: readonly string[]): MatchEvent[] {
   const events: MatchEvent[] = [START];
   let s = must(apply(initialState(format), START)).state;
-  const pointIds: string[] = [];
+  const undoable: string[] = [];
   ops.forEach((op, i) => {
     let e: MatchEvent;
     if (op === "U") {
-      const target = pointIds.pop();
+      const target = undoable.pop();
       if (!target) return;
       e = { type: "PointVoided", id: `v${i}`, targetEventId: target };
+    } else if (op === "C1" || op === "C2") {
+      if (s.status !== "in_progress" || !s.server) return;
+      const player = `${team(s.server)}${op[1]}` as PlayerRef;
+      e = { type: "ServerChosen", id: `c${i}`, player };
+      const r = apply(s, e);
+      if (!r.ok) return; // window closed
+      undoable.push(e.id);
     } else {
       if (s.status === "finished") return;
       e = { type: "PointPlayed", id: `p${i}`, winner: op as Team };
-      pointIds.push(e.id);
+      undoable.push(e.id);
     }
     s = must(apply(s, e)).state;
     events.push(e);
@@ -108,7 +121,6 @@ function fold(format: MatchFormat, events: readonly MatchEvent[]) {
   return { state, milestones, points };
 }
 
-const team = (p: string) => p[0] as Team;
 const finishedArb = fc.record({
   format: formatArb,
   seed: fc.integer({ min: 0, max: 2 ** 31 }),
@@ -237,6 +249,50 @@ describe("properties", () => {
         }
         for (let i = 1; i < firstServers.length; i++) {
           expect(team(firstServers[i] as string)).not.toBe(team(firstServers[i - 1] as string));
+        }
+      }),
+    );
+  });
+});
+
+describe("properties of server choice (spec §4.4)", () => {
+  it("8. choices only swap players within a pair: serving teams and the score are unchanged", () => {
+    fc.assert(
+      fc.property(formatArb, opsArb, (format, ops) => {
+        const events = buildLog(format, ops);
+        const withChoices = must(replay(format, events));
+        const without = must(
+          replay(
+            format,
+            effectiveEvents(events).filter((e) => e.type !== "ServerChosen"),
+          ),
+        );
+        expect(withChoices.points.map((p) => team(p.server))).toEqual(
+          without.points.map((p) => team(p.server)),
+        );
+        expect(withChoices.state.sets).toEqual(without.state.sets);
+        expect(withChoices.state.flags).toEqual(without.state.flags);
+      }),
+    );
+  });
+
+  it("9. serverChoiceDue is only set inside a window, for the serving pair, until chosen", () => {
+    fc.assert(
+      fc.property(formatArb, opsArb, (format, ops) => {
+        let s = initialState(format);
+        for (const e of buildLog(format, ops)) {
+          s = must(apply(s, e)).state;
+          if (e.type === "ServerChosen") expect(s.serverChoiceDue).toBeNull();
+          if (s.serverChoiceDue === null) continue;
+          expect(s.status).toBe("in_progress");
+          expect(s.serverChoiceDue).toBe(team(s.server as string));
+          const set = s.sets.at(-1);
+          const gamesInSet = (set?.games.A ?? 0) + (set?.games.B ?? 0);
+          const points = s.game.pointsA + s.game.pointsB;
+          const inWindow = s.isMatchTieBreak
+            ? points <= 1
+            : !s.isTieBreak && points === 0 && gamesInSet <= 1;
+          expect(inWindow).toBe(true);
         }
       }),
     );

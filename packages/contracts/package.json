@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@padel-coach-mgmt/scoring-engine": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

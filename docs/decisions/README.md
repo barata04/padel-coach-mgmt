@@ -36,8 +36,8 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 
 | Slice | Decisions | Date |
 |---|---|---|
-| S1 — Scoring engine | `specs/S1-scoring-engine.md` §10 (decisions 1–11, plus the S2 follow-up) | 2026-12-15 |
-| S2 — Scorer UI | `specs/S2-scorer-ui.md` §4 (D1–D8) | 2026-12-15 |
+| S1 — Scoring engine | `specs/S1-scoring-engine.md` §10 (decisions 1–15; 12–15 added for S2) | 2026-12-15 |
+| S2 — Scorer UI | `specs/S2-scorer-ui.md` §4 (D1–D8), amended by S1 decisions 12–15 | 2026-12-15 |
 
 ## Template
 

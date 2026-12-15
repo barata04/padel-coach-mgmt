@@ -1,8 +1,20 @@
 import { CLUB_STANDARD } from "@padel-coach-mgmt/scoring-engine";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AppDB } from "@/db/db";
-import { addPlayer, createMatch, deviceId, renamePlayer, scorePoint, startMatch } from "@/db/repo";
+import {
+  addPlayer,
+  createMatch,
+  deleteMatch,
+  deviceId,
+  discardRejected,
+  MatchReadOnly,
+  renamePlayer,
+  scorePoint,
+  startMatch,
+} from "@/db/repo";
+import type { ApiCall } from "./api";
 import { FakeServer } from "./fake-server";
+import { checkLease, takeOver } from "./lease";
 import { outboxCounts, syncOnce } from "./worker";
 
 let db: AppDB;
@@ -38,7 +50,8 @@ describe("sync worker (ADR-004)", () => {
   it("uploads players, then the match, then its events in order", async () => {
     const m = await newMatch(5);
     expect(await syncOnce(db, server.api)).toBe("done");
-    expect(server.calls.map((c) => `${c.method} ${c.path.split("/")[1]}`)).toEqual([
+    const writes = server.calls.filter((c) => c.method !== "GET");
+    expect(writes.map((c) => `${c.method} ${c.path.split("/")[1]}`)).toEqual([
       "PUT players",
       "PUT players",
       "PUT players",
@@ -66,9 +79,10 @@ describe("sync worker (ADR-004)", () => {
   it("sends nothing twice: a second pass is a no-op", async () => {
     await newMatch(3);
     await syncOnce(db, server.api);
-    const before = server.calls.length;
+    const writes = () => server.calls.filter((c) => c.method !== "GET").length;
+    const before = writes();
     expect(await syncOnce(db, server.api)).toBe("done");
-    expect(server.calls.length).toBe(before);
+    expect(writes()).toBe(before);
   });
 
   it("recovers from a crash mid-sync without duplicates (the server applied, the device never heard)", async () => {
@@ -95,7 +109,7 @@ describe("sync worker (ADR-004)", () => {
 
   it("marks pending events rejected when another device holds the lease, and stops pushing", async () => {
     const m = await newMatch(2);
-    server.matches.set(m.id, { lease: { deviceId: "someone-else", epoch: 1 } });
+    server.matches.set(m.id, { change: 0, lease: { deviceId: "someone-else", epoch: 1 } });
     expect(await syncOnce(db, server.api)).toBe("done");
     expect((await db.matches.get(m.id))?.leaseLost).toBe(true);
     const events = await local(m.id);
@@ -121,10 +135,11 @@ describe("sync worker (ADR-004)", () => {
       "rejected",
       "rejected",
     ]);
-    await scorePoint(db, m.id, "A");
+    // Frozen until reviewed (S3 D5): nothing new is recorded or sent.
+    await expect(scorePoint(db, m.id, "A")).rejects.toBeInstanceOf(MatchReadOnly);
     await syncOnce(db, server.api);
     expect(serverIds(m.id)).toHaveLength(1);
-    expect(await outboxCounts(db)).toEqual({ pending: 1, rejected: 3 });
+    expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 3 });
   });
 
   it("resends events the server is missing when it asks for them", async () => {
@@ -163,7 +178,7 @@ describe("sync worker (ADR-004)", () => {
     const after = await db.players.get(p.id);
     expect(after?.uploadedVersion).not.toBe(after?.updatedAt);
     await syncOnce(db, server.api);
-    expect((server.players.get(p.id) as { displayName: string }).displayName).toBe("Ana R");
+    expect(server.players.get(p.id)?.displayName).toBe("Ana R");
   });
 
   it("names the device in every request", async () => {
@@ -176,5 +191,147 @@ describe("sync worker (ADR-004)", () => {
     };
     await syncOnce(db, server.api);
     expect([...seen]).toEqual([await deviceId(db)]);
+  });
+
+  it("runs one more pass when asked during a pass, so a change made meanwhile is sent", async () => {
+    const m = await newMatch(1);
+    await db.matches.update(m.id, { localOnly: true });
+    // Hold the first pass at its pull: by then it has chosen what to push.
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let held = false;
+    let reached = () => {};
+    const atPull = new Promise<void>((r) => {
+      reached = r;
+    });
+    const api: ApiCall = async (...args) => {
+      if (args[0] === "GET" && !held) {
+        held = true;
+        reached();
+        await gate;
+      }
+      return server.api(...args);
+    };
+    const first = syncOnce(db, api);
+    await atPull;
+    await db.matches.update(m.id, { localOnly: false }); // the owner agrees meanwhile (S3 D6)
+    const later = [syncOnce(db, api), syncOnce(db, api)];
+    release();
+    expect(await Promise.all([first, ...later])).toEqual(["done", "done", "done"]);
+    expect(serverIds(m.id)).toHaveLength(2);
+    const matchPuts = server.calls.filter(
+      (x) => x.method === "PUT" && x.path.startsWith("/matches"),
+    );
+    expect(matchPuts).toHaveLength(1);
+  });
+
+  describe("a second device (S3b)", () => {
+    let other: AppDB;
+    beforeEach(() => {
+      other = new AppDB(`sync-test-${n}-other`);
+    });
+    afterEach(async () => {
+      await other.delete();
+    });
+
+    const otherEvents = (matchId: string) =>
+      other.events.where("matchId").equals(matchId).sortBy("seq");
+
+    it("pulls players, the match read-only, and its events; then keeps up", async () => {
+      const m = await newMatch(3);
+      await syncOnce(db, server.api);
+      expect(await syncOnce(other, server.api)).toBe("done");
+
+      const pulled = await other.matches.get(m.id);
+      expect(pulled).toMatchObject({ pairA: m.pairA, pairB: m.pairB, leaseLost: true });
+      expect(await other.players.count()).toBe(4);
+      expect((await otherEvents(m.id)).map((e) => [e.event.id, e.sync])).toEqual(
+        (await local(m.id)).map((e) => [e.event.id, "synced"]),
+      );
+      await expect(scorePoint(other, m.id, "A")).rejects.toBeInstanceOf(MatchReadOnly);
+
+      await scorePoint(db, m.id, "B");
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      expect((await otherEvents(m.id)).map((e) => e.event.id)).toEqual(
+        (await local(m.id)).map((e) => e.event.id),
+      );
+    });
+
+    it("takes over: pulls the whole log first, then continues; the old device freezes", async () => {
+      const m = await newMatch(3);
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      await scorePoint(db, m.id, "A"); // synced before the takeover
+      await syncOnce(db, server.api);
+      await scorePoint(db, m.id, "B"); // still pending on the old device
+
+      expect(await takeOver(other, server.api, m.id)).toBe("ok");
+      expect(await other.matches.get(m.id)).toMatchObject({ leaseLost: false, leaseEpoch: 2 });
+      expect((await otherEvents(m.id)).length).toBe(5); // the server's log, complete
+      await scorePoint(other, m.id, "B");
+      await syncOnce(other, server.api);
+      expect(serverIds(m.id)).toEqual((await otherEvents(m.id)).map((e) => e.event.id));
+
+      // The old device learns from its lease check; its pending point is kept, never merged.
+      expect(await checkLease(db, server.api, m.id)).toBe("lost");
+      expect((await local(m.id)).map((e) => e.sync)).toEqual([
+        ...Array(5).fill("synced"),
+        "rejected",
+      ]);
+      await expect(scorePoint(db, m.id, "A")).rejects.toBeInstanceOf(MatchReadOnly);
+      await syncOnce(db, server.api);
+      expect(serverIds(m.id)).toHaveLength(6);
+    });
+
+    it("learns of a takeover on its next push when it has not checked the lease", async () => {
+      const m = await newMatch(2);
+      await syncOnce(db, server.api);
+      server.takeOverAs(m.id, "device-b");
+      await scorePoint(db, m.id, "A");
+      expect(await syncOnce(db, server.api)).toBe("done");
+      expect(await db.matches.get(m.id)).toMatchObject({ leaseLost: true });
+      expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 1 });
+    });
+
+    it("after a discard, the old device pulls the new scorer's events", async () => {
+      const m = await newMatch(2);
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      await scorePoint(db, m.id, "A"); // offline point, about to be refused
+      await takeOver(other, server.api, m.id);
+      await scorePoint(other, m.id, "B");
+      await syncOnce(other, server.api);
+      await syncOnce(db, server.api);
+      expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 1 });
+
+      expect(await discardRejected(db, m.id)).toBe(1);
+      await syncOnce(db, server.api);
+      expect((await local(m.id)).map((e) => e.event.id)).toEqual(serverIds(m.id));
+      expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 0 });
+    });
+
+    it("pulls a newer edit of a scheduled match and soft deletes (S3 D8)", async () => {
+      const ps = await Promise.all(["Ana", "Bea", "Carla", "Dina"].map((x) => addPlayer(db, x)));
+      const m = await createMatch(db, {
+        format: CLUB_STANDARD,
+        pairA: [ps[0]?.id ?? "", ps[1]?.id ?? ""],
+        pairB: [ps[2]?.id ?? "", ps[3]?.id ?? ""],
+        context: "friendly",
+      });
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      await renamePlayer(other, ps[0]?.id ?? "", "Ana R");
+      await syncOnce(other, server.api);
+      await deleteMatch(db, m.id);
+      await syncOnce(db, server.api);
+
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      expect((await db.players.get(ps[0]?.id ?? ""))?.displayName).toBe("Ana R");
+      expect((await other.matches.get(m.id))?.deletedAt).toBeDefined();
+    });
   });
 });

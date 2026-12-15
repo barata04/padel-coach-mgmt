@@ -23,12 +23,21 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-015 | Charts & visualisation | **Accepted** (2026-12-15) | Recharts via shadcn/ui charts (themed, owned code) + custom SVG court diagrams. ECharts kept as an escape hatch for heavy/exotic charts. Avoid ApexCharts/Highcharts (licensing) |
 | ADR-016 | Forms & validation | **Accepted** (2026-12-15) | React Hook Form + Zod, with schemas shared with the backend |
 | ADR-017 | PWA / service worker | **Accepted** (2026-12-15) | vite-plugin-pwa (Workbox) |
-| ADR-018 | Frontend testing | **Accepted** (2026-12-15) | Vitest + Testing Library + Playwright (tablet viewports) |
+| ADR-018 | Frontend testing | **Accepted** (2026-12-15) | Vitest + Testing Library + Playwright at phone portrait, tablet landscape and laptop viewports (updated 2026-12-15, see `specs/S2-scorer-ui.md` §3) |
 | ADR-019 | i18n | **Accepted** (2026-12-15) | react-i18next, PT + EN from day one |
 | ADR-020 | API style | **Accepted** (2026-12-15) | REST + OpenAPI generated from Zod (Hono zod-openapi) |
 | ADR-021 | Background jobs | **Accepted** (2026-12-15) | pg-boss (Postgres-backed queue). Jobs enqueued in the same transaction as the triggering event; workers in-process first, separate `worker` container later |
 | ADR-022 | Runtime | **Accepted** (2026-12-15) | Node.js LTS (not Bun) |
 | ADR-023 | Repo tooling & licence | **Accepted** (2026-12-15) | Biome, Turborepo, mise, Conventional Commits + commitlint, no versioning (SHA tags), Lefthook, **AGPL-3.0-only**. See `specs/S0-foundations.md` §4 |
+
+## Slice decisions
+
+Owner decisions that are scoped to one slice live in that slice's spec, not in an ADR:
+
+| Slice | Decisions | Date |
+|---|---|---|
+| S1 — Scoring engine | `specs/S1-scoring-engine.md` §10 (decisions 1–11, plus the S2 follow-up) | 2026-12-15 |
+| S2 — Scorer UI | `specs/S2-scorer-ui.md` §4 (D1–D8) | 2026-12-15 |
 
 ## Template
 

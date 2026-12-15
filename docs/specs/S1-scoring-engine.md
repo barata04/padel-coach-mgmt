@@ -180,4 +180,7 @@ The UI (S2) shows these presets plus "Custom". Presets are plain data; adding on
 - **`MatchEnded`** with a winner emits `MatchWon { team, reason }`. Without one (abandoned, or time_limit without a winner), the match is finished with no winner and no `MatchWon`.
 - **`PointRecord.receiver`** is `detail.receiver ?? null`. `detail` is passed through untouched and not validated.
 - **An invalid `MatchFormat`** makes `initialState` throw (programmer error: formats are validated with Zod before they reach the engine). A match tiebreak must be to 7 or 10 points.
-- **Zod schemas** for these shapes in `packages/contracts` are deferred to S3, when sync first needs them.
+- **Zod schemas** for these shapes in `packages/contracts` were deferred to S3, when sync first needs them. *Update 2026-12-15:* S2 decision D7 (JSON import) brings them forward to S2.
+
+### Follow-up from S2 decisions (owner, 2026-12-15)
+- **`PointAnnotated { targetEventId, detail }`** (S2 D2) is the accepted direction for adding point details after the tap. It is **not** part of S1: the engine change, its rules (repeated annotations, annotating a voided point) and its tests come with S6.

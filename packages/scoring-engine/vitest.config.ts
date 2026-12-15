@@ -10,6 +10,5 @@ export default defineConfig({
       reporter: ["text-summary", "text"],
       thresholds: { branches: 95 },
     },
-    benchmark: { include: ["test/**/*.bench.ts"] },
   },
 });

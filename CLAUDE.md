@@ -59,7 +59,8 @@ Padel match manager, live scorer and analytics. Installable PWA for phone, table
 Tool versions come from `.mise.toml` (`mise install`). Run from the repo root:
 - `pnpm install`: install dependencies and Git hooks
 - `pnpm check`: Biome lint/format check + typecheck + unit tests (the local gate, same as CI)
-- `pnpm dev`: run web (Vite, :5173) and API (tsx watch, :3000)
+- `pnpm db:up` / `pnpm db:down`: start or stop the local Postgres (compose.dev.yaml). Integration tests and e2e need it; set `TEST_DATABASE_URL=postgres://padel:padel@localhost:5432/padel` to run the integration tests (they're skipped without it locally, and required in CI)
+- `pnpm dev`: run web (Vite, :5173, proxies `/api`) and API (tsx watch, :3000; copy `apps/api/.env.example` to `apps/api/.env` first)
 - `pnpm build` / `pnpm typecheck` / `pnpm test` / `pnpm e2e`: Turborepo tasks across the workspace
 - `pnpm format`: apply Biome formatting, lint fixes and import sorting
 - `pnpm --filter @padel-coach-mgmt/<pkg> <script>`: run in one package (e.g. `pnpm --filter @padel-coach-mgmt/scoring-engine test`)

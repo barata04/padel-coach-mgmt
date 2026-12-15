@@ -72,6 +72,12 @@ async function drainPlayers(ownerId: string, cursor: string | null, limit = 500)
   }
 }
 
+/**
+ * A pull holds back rows while any older transaction on the server is open, including ones in
+ * other test files' databases running in parallel; poll like a client's next pass would.
+ */
+const eventually = <T>(read: () => Promise<T>) => expect.poll(read, { timeout: 5000 });
+
 const run = hasTestDatabase() ? describe : describe.skip;
 
 run("pull and takeover against Postgres (S3b)", () => {
@@ -87,13 +93,12 @@ run("pull and takeover against Postgres (S3b)", () => {
     const [p1, p2] = [uid("p"), uid("p")];
     await savePlayer(t.db, a, player(p1));
     await savePlayer(t.db, a, player(p2));
+    await eventually(async () => (await drainPlayers(a, null)).ids).toEqual([p1, p2]);
     const first = await drainPlayers(a, null);
-    expect(first.ids).toEqual([p1, p2]);
     expect((await drainPlayers(a, first.cursor)).ids).toEqual([]);
 
     await savePlayer(t.db, a, { ...player(p1, T1), deletedAt: T1 });
-    const page = await playersChangedSince(t.db, a, first.cursor);
-    expect(page.items).toEqual([
+    await eventually(async () => (await playersChangedSince(t.db, a, first.cursor)).items).toEqual([
       { id: p1, displayName: p1, isGuest: false, createdAt: T0, updatedAt: T1, deletedAt: T1 },
     ]);
   });
@@ -111,7 +116,7 @@ run("pull and takeover against Postgres (S3b)", () => {
     await t.db.transaction(async (tx) => {
       for (const id of ids) await savePlayer(tx as never, a, player(id));
     });
-    expect((await drainPlayers(a, null, 2)).ids).toEqual(ids);
+    await eventually(async () => (await drainPlayers(a, null, 2)).ids).toEqual(ids);
   });
 
   it("never skips a transaction that commits after a later one", async () => {
@@ -132,7 +137,10 @@ run("pull and takeover against Postgres (S3b)", () => {
       const during = await drainPlayers(a, cursor);
       expect(during.ids).toEqual([]); // held back until the older transaction ends
       await early.query("commit");
-      expect((await drainPlayers(a, during.cursor)).ids).toEqual([slow, fast]);
+      await eventually(async () => (await drainPlayers(a, during.cursor)).ids).toEqual([
+        slow,
+        fast,
+      ]);
     } finally {
       await early.end();
     }
@@ -141,10 +149,10 @@ run("pull and takeover against Postgres (S3b)", () => {
   it("lists matches with their lease and last seq, and updates them on new events", async () => {
     const a = await owner();
     const m = await match(a);
+    await eventually(async () =>
+      (await matchesChangedSince(t.db, a, null)).items.map((x) => [x.id, x.lease, x.lastSeq]),
+    ).toEqual([[m.id, { deviceId: "dev-1", epoch: 1 }, 0]]);
     const first = await matchesChangedSince(t.db, a, null);
-    expect(first.items.map((x) => [x.id, x.lease, x.lastSeq])).toEqual([
-      [m.id, { deviceId: "dev-1", epoch: 1 }, 0],
-    ]);
     expect(first.items[0]).toMatchObject({ players: m.players, createdAt: T0, deletedAt: null });
 
     await pushEvents(t.db, {
@@ -155,8 +163,9 @@ run("pull and takeover against Postgres (S3b)", () => {
       events: [ev(1), ev(2)],
       validate: acceptAll,
     });
-    const next = await matchesChangedSince(t.db, a, first.cursor);
-    expect(next.items.map((x) => x.lastSeq)).toEqual([2]);
+    await eventually(async () =>
+      (await matchesChangedSince(t.db, a, first.cursor)).items.map((x) => x.lastSeq),
+    ).toEqual([2]);
   });
 
   it("pages a match's events after a seq", async () => {
@@ -230,8 +239,9 @@ run("pull and takeover against Postgres (S3b)", () => {
       expect(next).toMatchObject({ kind: "done", results: [{ status: "accepted", seq: 2 }] });
 
       // Other devices see the new scorer in their next pull.
-      const changed = await matchesChangedSince(t.db, a, cursor);
-      expect(changed.items.map((x) => x.lease)).toEqual([{ deviceId: "dev-2", epoch: 2 }]);
+      await eventually(async () =>
+        (await matchesChangedSince(t.db, a, cursor)).items.map((x) => x.lease),
+      ).toEqual([{ deviceId: "dev-2", epoch: 2 }]);
     });
 
     it("is a no-op for the device that already scores, and hides other owners' matches", async () => {

@@ -46,3 +46,20 @@ describe("sync contracts", () => {
     expect(PushRequest.safeParse({ leaseEpoch: 1, events }).success).toBe(false);
   });
 });
+
+describe("pull contracts", () => {
+  it("parses a pulled match with nulls for empty fields and its lease", async () => {
+    const { PulledMatch } = await import("./sync.ts");
+    const r = PulledMatch.safeParse({
+      ...match,
+      id: "m1",
+      venue: null,
+      court: null,
+      scheduledAt: null,
+      deletedAt: null,
+      lease: { deviceId: "d1", epoch: 2 },
+      lastSeq: 0,
+    });
+    expect(r.success).toBe(true);
+  });
+});

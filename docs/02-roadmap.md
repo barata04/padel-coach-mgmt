@@ -1,0 +1,22 @@
+# 02 — Roadmap (vertical slices)
+
+> Status: **v0.2** (2026-12-15). Architecture decisions ADR-001…022 are all Accepted.
+> Each slice is small, demoable and fully finished (tests, CI, docs) before the next one starts. A slice is only "done" when its *Done when* column is true **and** CI is green on `main`.
+
+| Slice | Deliverable | Done when | Spec |
+|---|---|---|---|
+| **S0 — Foundations** | Monorepo skeleton, tooling, CI (lint/typecheck/test), empty apps that build | `pnpm install && pnpm check` passes locally and in CI; empty web app and API build as multi-arch images | `specs/S0-foundations.md` |
+| **S1 — Scoring engine** | `@padelco/scoring-engine`: pure TS, all deuce modes, tie-breaks, super tie-break, serve/side rotation, milestones, void/undo | Full test matrix green; ≥ 95% branch coverage; property tests pass | `specs/S1-scoring-engine.md` |
+| **S2 — Scorer UI (offline only)** | Tablet scorer with L1 capture, undo, Dexie event log, PWA install | A real match is scored on the tablet with no backend | _to write_ |
+| **S3 — Persistence & sync** | API + Postgres, players/pairs/matches CRUD, outbox sync, scorer lease, auth | A match scored offline syncs idempotently when back online; takeover works | _to write_ |
+| **S4 — Deploy for real** | OpenTofu Hetzner env, Caddy, release pipeline, WAL-G backups, OTel → Grafana Cloud | Prod reachable over HTTPS; restore test green; traces visible | _to write_ |
+| **S5 — Live broadcast** | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | _to write_ |
+| **S6 — Milestone analytics** | pg-boss jobs, set/match summary cards, L2 capture | Summary appears at the end of each set | _to write_ |
+| **S7 — AWS on-demand** | OpenTofu AWS env + up/down workflows with guardrails | `aws-ondemand.yml up` → working app → `down` leaves nothing behind | _to write_ |
+| **S8 — Tournaments** | Groups + knockout; then Americano/Mexicano | A club tournament run end-to-end | _to write_ |
+| **S9 — Deep analytics & coach mode** | L3 capture, court SVG heatmaps, player/pair trends, head-to-head | — | _to write_ |
+
+Note: deploying for real (S4) moved ahead of live broadcast (S5), because the overlay needs a public URL, and early deploys catch infrastructure issues sooner.
+
+## Planned technical debt
+- Drizzle 0.45 → 1.0 upgrade once 1.0 is GA (ADR-006).

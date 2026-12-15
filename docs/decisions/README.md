@@ -1,0 +1,44 @@
+# Decision Log (ADRs)
+
+Every architectural decision is recorded here. **Barata approves every decision.** Claude Code must not change an `Accepted` decision without a new ADR superseding it.
+
+Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded by ADR-xxx`
+
+| ID | Topic | Status | Recommendation (Claude) |
+|---|---|---|---|
+| ADR-001 | Event-sourced point log as the source of truth | **Accepted** (2026-12-15) | Append-only match events; score, state and stats always derived via the scoring engine. See `01-domain-model.md` |
+| ADR-002 | Language & monorepo layout | **Accepted** (2026-12-15) | TypeScript end-to-end, pnpm workspaces. Shared `scoring-engine` package used by client and server. Must scale horizontally (stateless API, no in-process state) |
+| ADR-003 | Frontend framework | **Accepted** (2026-12-15) | React + Vite, SPA/PWA. Owner decides every frontend library separately (ADR-011…019) |
+| ADR-004 | Offline strategy | **Accepted** (2026-12-15) | Hand-rolled outbox (Dexie + idempotent batch POST), single-writer scorer lease with explicit takeover. See `ADR-004-offline-strategy.md` |
+| ADR-005 | Backend framework | **Accepted** (2026-12-15) | Hono on Node |
+| ADR-006 | Database & data access | **Accepted** (2026-12-15) | PostgreSQL + Drizzle pinned to stable 0.45.x behind a repository layer. See `ADR-006-database-and-data-access.md` |
+| ADR-007 | Real-time transport | **Accepted** (2026-12-15) | POST up, SSE down (`id` = event seq, `Last-Event-ID` replay), Postgres LISTEN/NOTIFY as signal-only fan-out; NATS when triggers hit. See `ADR-007-real-time.md` |
+| ADR-008 | Auth | **Accepted** (2026-12-15) | Better Auth, self-hosted: passkeys + magic link (needs a transactional email provider). Single user first; roles admin / scorer / viewer later |
+| ADR-009 | Hosting | **Accepted** (2026-12-15) | Production: Hetzner VPS + Docker Compose (ARM64 preferred, multi-arch images). On-demand AWS stack (Fargate/RDS/ALB) in OpenTofu, created and destroyed via CI. Homelab staging optional. See `ADR-009-hosting.md` |
+| ADR-010 | IaC / CI/CD / secrets / backups / observability | **Accepted** (2026-12-15) | OpenTofu (encrypted S3 state), cloud-init + SSH deploys with docker-rollout, Caddy, GitHub Actions + GHCR + Trivy/SBOM/cosign/Renovate, SOPS+age, WAL-G with monthly restore test, OpenTelemetry → Grafana Cloud, Telegram alerts. See `ADR-010-iac-cicd-observability.md` |
+| ADR-011 | UI component library & styling | **Accepted** (2026-12-15) | shadcn/ui (Radix + Tailwind), with a custom "court-side" large-touch variant |
+| ADR-012 | Routing | **Accepted** (2026-12-15) | TanStack Router (type-safe routes and search params) |
+| ADR-013 | Server state | **Accepted** (2026-12-15) | TanStack Query |
+| ADR-014 | Client/local state & offline storage | **Accepted** (2026-12-15) | Zustand (UI state) + Dexie over IndexedDB (event log, `useLiveQuery`) |
+| ADR-015 | Charts & visualisation | **Accepted** (2026-12-15) | Recharts via shadcn/ui charts (themed, owned code) + custom SVG court diagrams. ECharts kept as an escape hatch for heavy/exotic charts. Avoid ApexCharts/Highcharts (licensing) |
+| ADR-016 | Forms & validation | **Accepted** (2026-12-15) | React Hook Form + Zod, with schemas shared with the backend |
+| ADR-017 | PWA / service worker | **Accepted** (2026-12-15) | vite-plugin-pwa (Workbox) |
+| ADR-018 | Frontend testing | **Accepted** (2026-12-15) | Vitest + Testing Library + Playwright (tablet viewports) |
+| ADR-019 | i18n | **Accepted** (2026-12-15) | react-i18next, PT + EN from day one |
+| ADR-020 | API style | **Accepted** (2026-12-15) | REST + OpenAPI generated from Zod (Hono zod-openapi) |
+| ADR-021 | Background jobs | **Accepted** (2026-12-15) | pg-boss (Postgres-backed queue). Jobs enqueued in the same transaction as the triggering event; workers in-process first, separate `worker` container later |
+| ADR-022 | Runtime | **Accepted** (2026-12-15) | Node.js LTS (not Bun) |
+| ADR-023 | Repo tooling & licence | **Accepted** (2026-12-15) | Biome, Turborepo, mise, Conventional Commits + commitlint, no versioning (SHA tags), Lefthook, **AGPL-3.0-only**. See `specs/S0-foundations.md` §4 |
+
+## Template
+
+```md
+# ADR-XXX: Title
+Status: Proposed | Accepted | ...
+Date: YYYY-MM-DD
+
+## Context
+## Options considered
+## Decision
+## Consequences
+```

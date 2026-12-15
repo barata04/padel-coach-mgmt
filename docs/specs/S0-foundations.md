@@ -7,7 +7,7 @@ An empty but production-shaped monorepo: every package builds, is linted, typech
 
 ## 2. Repository layout
 ```
-padelco/
+padel-coach-mgmt/
 ├─ apps/
 │  ├─ web/                 # React + Vite PWA (ADR-003, 011–019)
 │  └─ api/                 # Hono on Node (ADR-005, 020, 022)
@@ -43,7 +43,7 @@ Dependency rules (enforced by lint or by package boundaries):
 
 | # | Topic | Decision | Implementation notes |
 |---|---|---|---|
-| T1 | Lint + format | **Biome** | Single root `biome.json`. Run `biome check` in CI (format + lint, no writes). Enable the React hooks dependency rule and import sorting; use `noRestrictedImports` to block `@padelco/db` outside `apps/api` |
+| T1 | Lint + format | **Biome** | Single root `biome.json`. Run `biome check` in CI (format + lint, no writes). Enable the React hooks dependency rule and import sorting; use `noRestrictedImports` to block `@padel-coach-mgmt/db` outside `apps/api` |
 | T2 | Task runner | **Turborepo** | `turbo.json` pipelines: `build`, `typecheck`, `lint`, `test`, `e2e`. Root scripts call turbo. Local cache only in S0 (remote cache optional later) |
 | T3 | Tool versions | **mise** | `.mise.toml` pins node (LTS), pnpm, opentofu, sops, age, lefthook, trivy. CI uses `jdx/mise-action` |
 | T4 | Commits | **Conventional Commits** | commitlint (`@commitlint/config-conventional`) in CI on PR commits. Scopes: `web`, `api`, `scoring`, `contracts`, `db`, `sync`, `infra`, `ci`, `docs` |

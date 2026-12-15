@@ -1,4 +1,4 @@
-# PadelCo — instructions for Claude Code
+# Padel Coach Mgmt — instructions for Claude Code
 
 Padel match manager, live scorer and analytics. Tablet-first PWA.
 
@@ -54,4 +54,12 @@ Padel match manager, live scorer and analytics. Tablet-first PWA.
 - Licence: AGPL-3.0-only. Do not add dependencies with incompatible licences
 
 ## Commands
-_TBD_
+Tool versions come from `.mise.toml` (`mise install`). Run from the repo root:
+- `pnpm install`: install dependencies and Git hooks
+- `pnpm check`: Biome lint/format check + typecheck + unit tests (the local gate, same as CI)
+- `pnpm dev`: run web (Vite, :5173) and API (tsx watch, :3000)
+- `pnpm build` / `pnpm typecheck` / `pnpm test` / `pnpm e2e`: Turborepo tasks across the workspace
+- `pnpm format`: apply Biome formatting, lint fixes and import sorting
+- `pnpm --filter @padel-coach-mgmt/<pkg> <script>`: run in one package (e.g. `pnpm --filter @padel-coach-mgmt/scoring-engine test`)
+- `pnpm --filter @padel-coach-mgmt/db db:generate`: generate a SQL migration (never `drizzle-kit push`)
+- `docker build -f apps/<api|web>/Dockerfile .`: build an image (context is the repo root)

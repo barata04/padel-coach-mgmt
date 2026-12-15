@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/dev-dist
+**/coverage
+**/.turbo
+**/test-results
+**/playwright-report
+.git
+.github
+docs
+infra
+deploy
+*.md
+!README.md

@@ -1,0 +1,20 @@
+# Static file server for the SPA (S0). The production Caddy setup comes in S4 (ADR-010).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	@immutable path /assets/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@revalidate path / /index.html /sw.js /registerSW.js /manifest.webmanifest
+	header @revalidate Cache-Control "no-cache"
+
+	try_files {path} /index.html
+	file_server
+}

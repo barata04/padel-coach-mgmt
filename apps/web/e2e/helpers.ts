@@ -103,3 +103,49 @@ export async function expectGames(page: Page, i: number, a: number, b: number) {
   await expect(page.getByTestId(`set-${i}-A`)).toHaveText(String(a));
   await expect(page.getByTestId(`set-${i}-B`)).toHaveText(String(b));
 }
+
+/** Waits until the service worker controls the page, so the app also loads offline. */
+export async function serviceWorkerReady(page: Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+}
+
+/** Signs in as the owner through the e2e-only route (see apps/api/src/e2e-server.ts). */
+export async function signInForTest(page: Page) {
+  const res = await page.request.post("/api/e2e/sign-in");
+  expect(res.ok()).toBe(true);
+}
+
+export const syncStatus = (page: Page) => page.getByTestId("sync-status").first();
+
+/** The current match's id, from the scoring screen's URL. */
+export function matchIdFromUrl(page: Page): string {
+  const id = new URL(page.url()).pathname.split("/")[2];
+  if (!id) throw new Error(`no match id in ${page.url()}`);
+  return id;
+}
+
+/** The ids of a match's events on this device, in local order. */
+export function localEventIds(page: Page, matchId: string): Promise<string[]> {
+  return page.evaluate(
+    (id) =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open("padel-coach-mgmt");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("events", "readonly");
+          const req = tx.objectStore("events").index("matchId").getAll(id);
+          req.onsuccess = () => {
+            const rows = req.result as { seq: number; event: { id: string } }[];
+            resolve(rows.sort((a, b) => a.seq - b.seq).map((r) => r.event.id));
+            open.result.close();
+          };
+          req.onerror = () => reject(req.error);
+        };
+      }),
+    matchId,
+  );
+}

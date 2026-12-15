@@ -5,11 +5,12 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsdown",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e:server": "tsx src/e2e-server.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",

@@ -13,10 +13,11 @@ Goals, in priority order:
 
 Non-goal: shipping fast for the sake of it. Shipping *steadily* is the goal: small, finished slices.
 
-## 2. Primary device & context
+## 2. Devices & context
 
-- **Tablet, landscape, courtside.** Big tap targets (≥ 64px), high contrast (outdoor sun), one-handed operation between points.
-- Works on phones (portrait, spectators/quick lookups) and desktop (admin, analytics).
+- **Any device, one web app.** Phone, tablet and laptop browsers are all first-class, for scoring too. The priority is **ease of use**, not a specific device.
+- Responsive by design: phone portrait (stacked controls), tablet and laptop (side-by-side controls), with **keyboard shortcuts** on laptops.
+- Scoring screens: big targets (≥ 64px), high contrast (outdoor sun), usable one-handed between points.
 - **Club Wi-Fi is unreliable** → live scoring must keep working offline and sync later. This is the single biggest architectural driver.
 
 ## 3. Core capabilities
@@ -50,7 +51,7 @@ Analytics degrade gracefully: L1 still gives momentum, serve/return holds, break
 
 ## 6. Success criteria for v1
 
-- I can score a full real match on a tablet, offline, without fighting the UI.
+- I can score a full real match offline, on a phone, tablet or laptop, without fighting the UI.
 - An OBS overlay shows the live score with < 2 s delay when online.
 - At the end of each set I get a summary card; at the end of the match I get a full report.
 - The repo is public, deployable from scratch with one command and has CI.

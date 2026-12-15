@@ -1,6 +1,6 @@
 # Padel Coach Mgmt — instructions for Claude Code
 
-Padel match manager, live scorer and analytics. Tablet-first PWA.
+Padel match manager, live scorer and analytics. Installable PWA for phone, tablet and laptop.
 
 ## Read first
 - `docs/00-vision-and-scope.md`: what and why
@@ -14,19 +14,21 @@ Padel match manager, live scorer and analytics. Tablet-first PWA.
 - Work only within the current roadmap slice.
 - The scoring engine is a pure, dependency-free module. All scoring rules require tests before implementation.
 - The match event log is append-only. Never mutate events; void them.
+- When the owner makes a decision in a session, update the relevant ADR or spec (status, decision, date) and the decision log in the same commit, with a docs: commit message.
 
 ## Stack
 
 ### Frontend (Accepted, ADR-003, ADR-011…019)
 - React + Vite, SPA, installable PWA (vite-plugin-pwa / Workbox)
 - UI: shadcn/ui (Radix + Tailwind). Courtside variant: touch targets ≥ 64px, high contrast
+- Devices: the scoring UI targets all devices (phone portrait, tablet, laptop), with keyboard shortcuts on laptop
 - Routing: TanStack Router (type-safe routes and search params)
 - Server state: TanStack Query
 - Local state: Zustand for UI state only. The match event log lives in IndexedDB via Dexie; the score is **always derived** from events via the scoring engine and never stored as separate state
 - Charts: Recharts via shadcn/ui chart components; custom SVG for court diagrams. Do not add another chart library without an ADR
 - Forms: React Hook Form + Zod (schemas shared with the backend)
 - i18n: react-i18next, PT + EN. No hard-coded user-facing strings
-- Tests: Vitest + Testing Library; Playwright e2e on tablet viewports (landscape first)
+- Tests: Vitest + Testing Library; Playwright e2e at phone portrait, tablet landscape and laptop viewports
 
 ### Backend
 - Language: TypeScript end-to-end, pnpm workspaces monorepo. The `scoring-engine` package is shared by the web app and the API (ADR-002)

@@ -95,6 +95,27 @@ export class Log {
     return this.push({ type: "PointVoided", id: this.nextId(), targetEventId: target });
   }
 
+  /** Choose who serves now within the pair due to serve (ServerChosen). */
+  choose(player: PlayerRef): this {
+    return this.push({ type: "ServerChosen", id: this.nextId(), player });
+  }
+
+  /** Undo the latest effective point or correction (the UI's undo, spec §4.7). */
+  undo(): this {
+    const undoable = new Set([
+      "PointPlayed",
+      "ServerChosen",
+      "ServeOrderChanged",
+      "SidesCorrected",
+    ]);
+    const voided = new Set(
+      this.events.flatMap((e) => (e.type === "PointVoided" ? [e.targetEventId] : [])),
+    );
+    const target = this.events.findLast((e) => undoable.has(e.type) && !voided.has(e.id));
+    if (!target) throw new Error("nothing to undo");
+    return this.void(target.id);
+  }
+
   serveOrder(order: ServeOrder): this {
     return this.push({ type: "ServeOrderChanged", id: this.nextId(), serveOrder: order });
   }

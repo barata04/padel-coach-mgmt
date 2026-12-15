@@ -1,9 +1,10 @@
 // Live view of one match: its stored events, replayed through the scoring engine on every
 // change. The score is always derived, never stored (ADR-001).
-import type { MatchRecord, Player, StoredEvent } from "@padel-coach-mgmt/contracts";
+import type { MatchRecord, StoredEvent } from "@padel-coach-mgmt/contracts";
 import { type PlayerRef, replay } from "@padel-coach-mgmt/scoring-engine";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
+import type { LocalPlayer } from "@/db/db";
 import { db } from "@/db/db";
 import { type MatchStatus, playerIdsBySlot, replayStored, statusOf } from "@/domain/match";
 
@@ -25,7 +26,7 @@ async function load(matchId: string) {
     db.events.where("matchId").equals(matchId).sortBy("seq"),
     db.players.bulkGet([...match.pairA, ...match.pairB]),
   ]);
-  return { match, events, players: players.filter((p): p is Player => !!p) };
+  return { match, events, players: players.filter((p): p is LocalPlayer => !!p) };
 }
 
 /** Whether the latest effective point changed ends (false before any point). */

@@ -173,3 +173,12 @@ describe("export / import", () => {
     expect(await importMatch(db, broken)).toEqual({ ok: false, reason: "log_does_not_replay" });
   });
 });
+
+describe("nextVersion", () => {
+  it("is now, or one millisecond after the previous version if that is later", async () => {
+    const { nextVersion } = await import("./repo");
+    const t = "2026-12-15T10:00:00.000Z";
+    expect(nextVersion(t, new Date("2026-12-15T11:00:00.000Z"))).toBe("2026-12-15T11:00:00.000Z");
+    expect(nextVersion(t, new Date(t))).toBe("2026-12-15T10:00:00.001Z");
+  });
+});

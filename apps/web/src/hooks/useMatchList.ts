@@ -15,7 +15,11 @@ export interface MatchListItem {
 export function useMatchList(): MatchListItem[] | undefined {
   const data = useLiveQuery(async () => {
     const [matches, events, players] = await Promise.all([
-      db.matches.orderBy("createdAt").reverse().toArray(),
+      db.matches
+        .orderBy("createdAt")
+        .reverse()
+        .filter((m) => !m.deletedAt)
+        .toArray(),
       db.events.toArray(),
       db.players.toArray(),
     ]);

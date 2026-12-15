@@ -20,7 +20,7 @@ import {
 } from "@padel-coach-mgmt/scoring-engine";
 import { newId } from "@/domain/ids";
 import { initialServeOrder, latestUndoable, replayStored, statusOf } from "@/domain/match";
-import type { AppDB } from "./db";
+import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "./db";
 
 /** The engine refused an event; nothing was written. */
 export class EngineRejected extends Error {
@@ -31,6 +31,15 @@ export class EngineRejected extends Error {
 }
 
 const nowIso = () => new Date().toISOString();
+
+/**
+ * The next `updatedAt` for an edited record: now, but always later than the previous one, so
+ * an edit made in the same millisecond as an upload is still seen as unsynced (S3 D8).
+ */
+export function nextVersion(previous: string, now = new Date()): string {
+  const after = new Date(previous).getTime() + 1;
+  return new Date(Math.max(now.getTime(), after)).toISOString();
+}
 
 // ---------- device ----------
 
@@ -46,28 +55,41 @@ export async function deviceId(db: AppDB): Promise<string> {
 
 // ---------- players ----------
 
-export async function addPlayer(db: AppDB, displayName: string, isGuest = false): Promise<Player> {
-  const player: Player = {
+export async function addPlayer(
+  db: AppDB,
+  displayName: string,
+  isGuest = false,
+): Promise<LocalPlayer> {
+  const at = nowIso();
+  const player: LocalPlayer = {
     id: newId(),
     displayName: displayName.trim(),
     isGuest,
-    createdAt: nowIso(),
+    createdAt: at,
+    updatedAt: at,
   };
   await db.players.add(player);
   return player;
 }
 
 export async function renamePlayer(db: AppDB, id: string, displayName: string): Promise<void> {
-  await db.players.update(id, { displayName: displayName.trim() });
+  await db.transaction("rw", db.players, async () => {
+    const p = await db.players.get(id);
+    if (!p) return;
+    await db.players.update(id, {
+      displayName: displayName.trim(),
+      updatedAt: nextVersion(p.updatedAt),
+    });
+  });
 }
 
 // ---------- matches ----------
 
 export type MatchInput = Omit<MatchRecord, "id" | "createdAt" | "updatedAt">;
 
-export async function createMatch(db: AppDB, input: MatchInput): Promise<MatchRecord> {
+export async function createMatch(db: AppDB, input: MatchInput): Promise<LocalMatch> {
   const at = nowIso();
-  const match: MatchRecord = { ...input, id: newId(), createdAt: at, updatedAt: at };
+  const match: LocalMatch = { ...input, id: newId(), createdAt: at, updatedAt: at };
   await db.matches.add(match);
   return match;
 }
@@ -81,11 +103,16 @@ export async function updateMatch(db: AppDB, id: string, input: MatchInput): Pro
     if ((await db.events.where("matchId").equals(id).count()) > 0) {
       throw new Error("A started match can't be edited");
     }
-    await db.matches.update(id, { ...input, updatedAt: nowIso() });
+    const m = await db.matches.get(id);
+    if (!m) return;
+    await db.matches.update(id, { ...input, updatedAt: nextVersion(m.updatedAt) });
   });
 }
 
-/** Scheduled and finished matches can be deleted; a live one can't. */
+/**
+ * Scheduled and finished matches can be deleted; a live one can't. A match the server has seen
+ * is soft-deleted, so the delete syncs (S3 D8); one it never saw is removed outright.
+ */
 export async function deleteMatch(db: AppDB, id: string): Promise<void> {
   await db.transaction("rw", db.matches, db.events, async () => {
     const match = await db.matches.get(id);
@@ -93,6 +120,11 @@ export async function deleteMatch(db: AppDB, id: string): Promise<void> {
     const events = await eventsOf(db, id);
     if (statusOf(events, replayStored(match, events).state) === "live") {
       throw new Error("A live match can't be deleted");
+    }
+    if (match.uploadedVersion) {
+      const at = nextVersion(match.updatedAt);
+      await db.matches.update(id, { deletedAt: at, updatedAt: at });
+      return;
     }
     await db.events.where("matchId").equals(id).delete();
     await db.matches.delete(id);
@@ -121,6 +153,7 @@ export async function append(db: AppDB, matchId: string, event: MatchEvent): Pro
       createdAt: nowIso(),
       deviceId: device,
       event,
+      sync: "pending",
     });
     return { event, milestones: r.milestones };
   });
@@ -196,14 +229,16 @@ export async function exportMatch(db: AppDB, matchId: string): Promise<MatchExpo
     const match = await db.matches.get(matchId);
     if (!match) throw new Error(`No match ${matchId}`);
     const ids = [...match.pairA, ...match.pairB];
-    const players = (await db.players.bulkGet(ids)).filter((p): p is Player => !!p);
+    const players = (await db.players.bulkGet(ids)).filter((p): p is LocalPlayer => !!p);
+    // The file carries the match itself, not this device's sync bookkeeping.
+    const { deletedAt, localOnly, uploadedVersion, leaseEpoch, leaseLost, ...record } = match;
     return {
       kind: MATCH_EXPORT_KIND,
       version: 1,
       exportedAt: nowIso(),
-      match,
-      players,
-      events: await eventsOf(db, matchId),
+      match: record,
+      players: players.map(({ updatedAt, deletedAt, uploadedVersion, ...p }): Player => p),
+      events: (await eventsOf(db, matchId)).map(({ sync, serverSeq, rejection, ...e }) => e),
     };
   });
 }
@@ -235,14 +270,15 @@ export async function importMatch(db: AppDB, data: unknown): Promise<ImportResul
       (await db.matches.get(file.match.id)) !== undefined ||
       (await db.events.where("event.id").anyOf(eventIds).count()) > 0;
 
-    let match = file.match;
-    let events = file.events;
+    let match: LocalMatch = file.match;
+    let events: LocalEvent[] = file.events.map((e) => ({ ...e, sync: "pending" }));
     if (clash) {
       const idMap = new Map(eventIds.map((id) => [id, newId()]));
       const mapId = (id: string) => idMap.get(id) ?? id;
       match = { ...file.match, id: newId(), updatedAt: nowIso() };
       events = file.events.map((e) => ({
         ...e,
+        sync: "pending",
         matchId: match.id,
         event:
           e.event.type === "PointVoided"
@@ -254,7 +290,11 @@ export async function importMatch(db: AppDB, data: unknown): Promise<ImportResul
     const existing = new Set(
       (await db.players.bulkGet(file.players.map((p) => p.id))).flatMap((p) => (p ? [p.id] : [])),
     );
-    await db.players.bulkAdd(file.players.filter((p) => !existing.has(p.id)));
+    await db.players.bulkAdd(
+      file.players
+        .filter((p) => !existing.has(p.id))
+        .map((p): LocalPlayer => ({ ...p, updatedAt: p.createdAt })),
+    );
     await db.matches.add(match);
     await db.events.bulkAdd(events);
     return { ok: true, matchId: match.id, asCopy: clash };

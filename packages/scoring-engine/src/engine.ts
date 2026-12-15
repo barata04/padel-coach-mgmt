@@ -1,0 +1,544 @@
+import { assertValidFormat, matchTieBreakPoints, setHasTieBreak, setsToWin } from "./format.ts";
+import { gameDisplay, isDecisivePoint, regularGameWinner, tieBreakWinner } from "./game.ts";
+import { isValidServeOrder, serverAt, teamOf, tieBreakServeOffset } from "./serve.ts";
+import { flipSides } from "./sides.ts";
+import type {
+  ApplyOutput,
+  EngineError,
+  ErrorCode,
+  GameScore,
+  MatchEvent,
+  MatchFormat,
+  MatchState,
+  Milestone,
+  PointRecord,
+  PressureFlags,
+  ReplayOutput,
+  Result,
+  SetScore,
+  Team,
+  TeamScore,
+} from "./types.ts";
+
+// ---------------------------------------------------------------------------
+// Constants and small helpers
+// ---------------------------------------------------------------------------
+
+const NO_FLAGS: PressureFlags = {
+  isGamePoint: [],
+  isBreakPoint: [],
+  isSetPoint: [],
+  isMatchPoint: [],
+  isDecisivePoint: false,
+};
+const ZERO: TeamScore = { A: 0, B: 0 };
+const ZERO_GAME: GameScore = { pointsA: 0, pointsB: 0, display: { A: "0", B: "0" } };
+const TEAMS: readonly Team[] = ["A", "B"];
+
+const other = (t: Team): Team => (t === "A" ? "B" : "A");
+const plus = (s: TeamScore, t: Team): TeamScore => ({ ...s, [t]: s[t] + 1 });
+const isOdd = (n: number): boolean => n % 2 === 1;
+
+const fail = (code: ErrorCode, eventId: string, message: string): Result<never> => ({
+  ok: false,
+  error: { code, eventId, message } satisfies EngineError,
+});
+
+const newSet = (matchTieBreak: boolean): SetScore => ({
+  games: ZERO,
+  tieBreak: null,
+  matchTieBreak: matchTieBreak ? ZERO : null,
+  winner: null,
+});
+
+/** Index of the current set (the last one). */
+const currentSetIndex = (s: MatchState): number => s.sets.length - 1;
+const currentSet = (s: MatchState): SetScore => s.sets[currentSetIndex(s)] as SetScore;
+const replaceLast = <T>(xs: readonly T[], x: T): T[] => [...xs.slice(0, -1), x];
+
+const isDecidingSet = (f: MatchFormat, setsWon: TeamScore): boolean => {
+  const needed = setsToWin(f) - 1;
+  return setsWon.A === needed && setsWon.B === needed;
+};
+
+/** Server for the next point, from the rotation slot and (in a tiebreak) the points played. */
+function computeServer(s: MatchState): MatchState["server"] {
+  if (!s.serveOrder) return null;
+  const tbPoints = s.isTieBreak ? s.game.pointsA + s.game.pointsB : 0;
+  return serverAt(s.serveOrder, s.engine.serverIndex + tieBreakServeOffset(tbPoints));
+}
+
+// ---------------------------------------------------------------------------
+// Initial state
+// ---------------------------------------------------------------------------
+
+export function initialState(format: MatchFormat): MatchState {
+  assertValidFormat(format);
+  return {
+    format,
+    status: "not_started",
+    winner: null,
+    endReason: null,
+    sets: [],
+    setsWon: ZERO,
+    game: ZERO_GAME,
+    isTieBreak: false,
+    isMatchTieBreak: false,
+    deuceCount: 0,
+    server: null,
+    serveOrder: null,
+    sides: null,
+    flags: NO_FLAGS,
+    pointCount: 0,
+    engine: { serverIndex: 0, log: [], seen: {}, voided: [] },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Point progression (pure; flags are computed separately)
+// ---------------------------------------------------------------------------
+
+interface PointOutcome {
+  readonly state: MatchState;
+  readonly milestones: Milestone[];
+  /** The point won a game, or a tiebreak / match tiebreak. */
+  readonly gameWon: boolean;
+  readonly setWon: boolean;
+  readonly matchWon: boolean;
+}
+
+/** Applies a won point to an in-progress state. Does not touch flags, log or pointCount. */
+function playPoint(s: MatchState, winner: Team): PointOutcome {
+  const f = s.format;
+  const setIndex = currentSetIndex(s);
+  const set = currentSet(s);
+  const gameIndex = set.games.A + set.games.B;
+  const before: TeamScore = { A: s.game.pointsA, B: s.game.pointsB };
+  const after = plus(before, winner);
+  const milestones: Milestone[] = [];
+
+  // --- Tiebreak or match tiebreak ---
+  if (s.isTieBreak) {
+    const target = s.isMatchTieBreak ? matchTieBreakPoints(f) : f.tieBreakPoints;
+    if (tieBreakWinner(after, winner, target)) {
+      const finished: SetScore = s.isMatchTieBreak
+        ? { ...set, matchTieBreak: after, winner }
+        : { ...set, games: plus(set.games, winner), tieBreak: after, winner };
+      return completeSet(s, finished, winner, milestones, { slotsUsed: 1 });
+    }
+    const updated: SetScore = s.isMatchTieBreak
+      ? { ...set, matchTieBreak: after }
+      : { ...set, tieBreak: after };
+    let sides = s.sides;
+    if ((after.A + after.B) % 6 === 0 && sides) {
+      sides = flipSides(sides);
+      milestones.push({ type: "SidesChanged", sides });
+    }
+    const state = withGame({ ...s, sets: replaceLast(s.sets, updated), sides }, after);
+    return { state, milestones, gameWon: false, setWon: false, matchWon: false };
+  }
+
+  // --- Regular game ---
+  const decisive = isDecisivePoint(before.A, before.B, s.deuceCount, f.deuceMode);
+  if (decisive) {
+    milestones.push({
+      type: "DecisivePointPlayed",
+      kind: f.deuceMode === "star_point" ? "star_point" : "golden_point",
+      winner,
+      setIndex,
+      gameIndex,
+    });
+  }
+  const gameWinner = regularGameWinner(after, winner, decisive);
+  if (!gameWinner) {
+    const deuce = after.A === after.B && after.A >= 3;
+    const state = withGame({ ...s, deuceCount: s.deuceCount + (deuce ? 1 : 0) }, after);
+    return { state, milestones, gameWon: false, setWon: false, matchWon: false };
+  }
+
+  const server = s.server as NonNullable<MatchState["server"]>;
+  milestones.push({
+    type: "GameWon",
+    team: winner,
+    how: teamOf(server) === winner ? "held" : "broken",
+    setIndex,
+    gameIndex,
+  });
+  const games = plus(set.games, winner);
+  const deciding = isDecidingSet(f, s.setsWon);
+
+  if (games[winner] >= f.gamesPerSet && games[winner] - games[other(winner)] >= 2) {
+    return completeSet(s, { ...set, games, winner }, winner, milestones, { slotsUsed: 1 });
+  }
+
+  const startsTieBreak =
+    setHasTieBreak(f, deciding) && games.A === f.tieBreakAt && games.B === f.tieBreakAt;
+  if (startsTieBreak) milestones.push({ type: "TieBreakStarted", setIndex });
+
+  let sides = s.sides;
+  if (isOdd(games.A + games.B) && sides) {
+    sides = flipSides(sides);
+    milestones.push({ type: "SidesChanged", sides });
+  }
+
+  const state = nextGame(
+    {
+      ...s,
+      sets: replaceLast(s.sets, { ...set, games, tieBreak: startsTieBreak ? ZERO : null }),
+      isTieBreak: startsTieBreak,
+      sides,
+    },
+    1,
+  );
+  return { state, milestones, gameWon: true, setWon: false, matchWon: false };
+}
+
+/** Sets the current game score (points + display) and the server for the next point. */
+function withGame(s: MatchState, points: TeamScore): MatchState {
+  const game: GameScore = {
+    pointsA: points.A,
+    pointsB: points.B,
+    display: gameDisplay(points.A, points.B, s.isTieBreak),
+  };
+  const next = { ...s, game };
+  return { ...next, server: computeServer(next) };
+}
+
+/** Starts a fresh game: advance the rotation, reset points and deuces. */
+function nextGame(s: MatchState, slotsUsed: number): MatchState {
+  const next: MatchState = {
+    ...s,
+    deuceCount: 0,
+    engine: { ...s.engine, serverIndex: s.engine.serverIndex + slotsUsed },
+  };
+  return withGame(next, ZERO);
+}
+
+function completeSet(
+  s: MatchState,
+  finished: SetScore,
+  winner: Team,
+  milestones: Milestone[],
+  { slotsUsed }: { slotsUsed: number },
+): PointOutcome {
+  const f = s.format;
+  const setIndex = currentSetIndex(s);
+  const setsWon = plus(s.setsWon, winner);
+  milestones.push({ type: "SetWon", team: winner, setIndex, score: finished });
+  const sets = replaceLast(s.sets, finished);
+
+  if (setsWon[winner] === setsToWin(f)) {
+    milestones.push({ type: "MatchWon", team: winner, reason: "played" });
+    const done: MatchState = {
+      ...s,
+      sets,
+      setsWon,
+      status: "finished",
+      winner,
+      endReason: "played",
+      isTieBreak: false,
+      isMatchTieBreak: false,
+    };
+    return {
+      state: nextGame(done, slotsUsed),
+      milestones,
+      gameWon: true,
+      setWon: true,
+      matchWon: true,
+    };
+  }
+
+  const matchTieBreak = isDecidingSet(f, setsWon) && f.finalSet.kind === "match_tiebreak";
+  if (matchTieBreak) milestones.push({ type: "MatchTieBreakStarted", setIndex: setIndex + 1 });
+
+  let sides = s.sides;
+  if (isOdd(finished.games.A + finished.games.B) && sides) {
+    sides = flipSides(sides);
+    milestones.push({ type: "SidesChanged", sides });
+  }
+
+  const state = nextGame(
+    {
+      ...s,
+      sets: [...sets, newSet(matchTieBreak)],
+      setsWon,
+      isTieBreak: matchTieBreak,
+      isMatchTieBreak: matchTieBreak,
+      sides,
+    },
+    slotsUsed,
+  );
+  return { state, milestones, gameWon: true, setWon: true, matchWon: false };
+}
+
+// ---------------------------------------------------------------------------
+// Pressure flags for the next point
+// ---------------------------------------------------------------------------
+
+function computeFlags(s: MatchState): PressureFlags {
+  if (s.status !== "in_progress" || !s.server) return NO_FLAGS;
+  const serving = teamOf(s.server);
+  const outcomes = TEAMS.map((t) => [t, playPoint(s, t)] as const);
+  const teamsWhere = (pred: (o: PointOutcome, t: Team) => boolean): Team[] =>
+    outcomes.filter(([t, o]) => pred(o, t)).map(([t]) => t);
+  return {
+    isGamePoint: teamsWhere((o) => o.gameWon),
+    isBreakPoint: s.isTieBreak ? [] : teamsWhere((o, t) => o.gameWon && t !== serving),
+    isSetPoint: teamsWhere((o) => o.setWon),
+    isMatchPoint: teamsWhere((o) => o.matchWon),
+    isDecisivePoint:
+      !s.isTieBreak &&
+      isDecisivePoint(s.game.pointsA, s.game.pointsB, s.deuceCount, s.format.deuceMode),
+  };
+}
+
+const withFlags = (s: MatchState): MatchState => ({ ...s, flags: computeFlags(s) });
+
+// ---------------------------------------------------------------------------
+// apply / replay
+// ---------------------------------------------------------------------------
+
+/** step's result: a void also returns the rebuilt effective log, milestones and points. */
+type Step = Result<
+  ApplyOutput & {
+    rebuilt?: { log: MatchEvent[]; milestones: Milestone[]; points: PointRecord[] };
+  }
+>;
+
+/**
+ * The event bookkeeping `step` reads: which ids were seen, which points were voided, and
+ * the effective log. `apply` reads it from the (immutable) state; `replay` keeps it in
+ * mutable locals so a replay stays linear in the number of events.
+ */
+interface Ledger {
+  typeOf(id: string): MatchEvent["type"] | undefined;
+  isVoided(id: string): boolean;
+  log(): readonly MatchEvent[];
+}
+
+const ledgerOf = ({ engine }: MatchState): Ledger => ({
+  typeOf: (id) => (Object.hasOwn(engine.seen, id) ? engine.seen[id] : undefined),
+  isVoided: (id) => engine.voided.includes(id),
+  log: () => engine.log,
+});
+
+export function apply(state: MatchState, event: MatchEvent): Result<ApplyOutput> {
+  const r = step(state, event, ledgerOf(state));
+  if (!r.ok) return r;
+  const { engine } = state;
+  const seen = { ...engine.seen, [event.id]: event.type };
+  const next: MatchState = {
+    ...r.state,
+    engine:
+      event.type === "PointVoided"
+        ? { ...r.state.engine, seen, voided: [...engine.voided, event.targetEventId] }
+        : { ...r.state.engine, log: [...engine.log, event], seen, voided: engine.voided },
+  };
+  return r.point
+    ? { ok: true, state: next, milestones: r.milestones, point: r.point }
+    : { ok: true, state: next, milestones: r.milestones };
+}
+
+function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
+  if (ledger.typeOf(e.id) !== undefined) {
+    return fail("DUPLICATE_EVENT_ID", e.id, `Event id ${e.id} was already used`);
+  }
+  if (s.status === "finished" && e.type !== "PointVoided") {
+    return fail("MATCH_FINISHED", e.id, "The match is finished");
+  }
+
+  switch (e.type) {
+    case "MatchStarted": {
+      if (s.status !== "not_started") {
+        return fail("MATCH_ALREADY_STARTED", e.id, "The match has already started");
+      }
+      if (!isValidServeOrder(e.serveOrder)) {
+        return fail("INVALID_SERVE_ORDER", e.id, "Serve order must alternate teams, no duplicates");
+      }
+      const matchTieBreak =
+        isDecidingSet(s.format, ZERO) && s.format.finalSet.kind === "match_tiebreak";
+      const started: MatchState = {
+        ...s,
+        status: "in_progress",
+        sets: [newSet(matchTieBreak)],
+        isTieBreak: matchTieBreak,
+        isMatchTieBreak: matchTieBreak,
+        serveOrder: e.serveOrder,
+        sides: e.startSide,
+        engine: { ...s.engine, serverIndex: e.serveOrder.indexOf(e.firstServer) },
+      };
+      return ok(withFlags(withGame(started, ZERO)), []);
+    }
+
+    case "PointPlayed": {
+      if (s.status !== "in_progress")
+        return fail("MATCH_NOT_STARTED", e.id, "The match has not started");
+      const outcome = playPoint(s, e.winner);
+      const setIndex = currentSetIndex(s);
+      const set = currentSet(s);
+      const point: PointRecord = {
+        eventId: e.id,
+        index: s.pointCount,
+        setIndex,
+        gameIndex: set.games.A + set.games.B,
+        pointIndex: s.game.pointsA + s.game.pointsB,
+        server: s.server as NonNullable<MatchState["server"]>,
+        receiver: e.detail?.receiver ?? null,
+        isTieBreak: s.isTieBreak,
+        isMatchTieBreak: s.isMatchTieBreak,
+        scoreBefore: {
+          setsWon: s.setsWon,
+          games: set.games,
+          points: { A: s.game.pointsA, B: s.game.pointsB },
+          display: s.game.display,
+        },
+        winner: e.winner,
+        flags: s.flags,
+        detail: e.detail,
+      };
+      const next = withFlags({ ...outcome.state, pointCount: s.pointCount + 1 });
+      return { ok: true, state: next, milestones: outcome.milestones, point };
+    }
+
+    case "ServeOrderChanged": {
+      if (s.status !== "in_progress")
+        return fail("MATCH_NOT_STARTED", e.id, "The match has not started");
+      const set = currentSet(s);
+      const pointsInSet = set.games.A + set.games.B + s.game.pointsA + s.game.pointsB;
+      if (pointsInSet > 0) {
+        return fail(
+          "SERVE_ORDER_CHANGE_MID_SET",
+          e.id,
+          "The serve order can only change before a set's first point",
+        );
+      }
+      const dueTeam = teamOf(s.server as NonNullable<MatchState["server"]>);
+      if (!isValidServeOrder(e.serveOrder) || teamOf(e.serveOrder[0]) !== dueTeam) {
+        return fail(
+          "INVALID_SERVE_ORDER",
+          e.id,
+          `Serve order must alternate teams, with no duplicates, and start with team ${dueTeam}`,
+        );
+      }
+      const changed: MatchState = {
+        ...s,
+        serveOrder: e.serveOrder,
+        engine: { ...s.engine, serverIndex: 0 },
+      };
+      return ok(withFlags(withGame(changed, ZERO)), []);
+    }
+
+    case "SidesCorrected": {
+      if (s.status !== "in_progress")
+        return fail("MATCH_NOT_STARTED", e.id, "The match has not started");
+      return ok({ ...s, sides: e.sides }, []);
+    }
+
+    case "MatchEnded": {
+      const beforeStartAllowed = e.reason === "walkover" || e.reason === "abandoned";
+      if (s.status === "not_started" && !beforeStartAllowed) {
+        return fail("MATCH_NOT_STARTED", e.id, `A match can't end as ${e.reason} before it starts`);
+      }
+      if ((e.reason === "retired" || e.reason === "walkover") && !e.winner) {
+        return fail("WINNER_REQUIRED", e.id, `A ${e.reason} needs a winner`);
+      }
+      const ended: MatchState = {
+        ...s,
+        status: "finished",
+        winner: e.winner ?? null,
+        endReason: e.reason,
+        flags: NO_FLAGS,
+      };
+      const milestones: Milestone[] = e.winner
+        ? [{ type: "MatchWon", team: e.winner, reason: e.reason }]
+        : [];
+      return ok(ended, milestones);
+    }
+
+    case "PointVoided":
+      return voidPoint(s, e, ledger);
+  }
+}
+
+function voidPoint(
+  s: MatchState,
+  e: Extract<MatchEvent, { type: "PointVoided" }>,
+  ledger: Ledger,
+): Step {
+  const targetType = ledger.typeOf(e.targetEventId);
+  if (targetType === undefined) {
+    return fail("UNKNOWN_VOID_TARGET", e.id, `No event with id ${e.targetEventId}`);
+  }
+  if (ledger.isVoided(e.targetEventId)) {
+    return fail("TARGET_ALREADY_VOIDED", e.id, `Event ${e.targetEventId} is already voided`);
+  }
+  if (targetType !== "PointPlayed") {
+    return fail("INVALID_VOID_TARGET", e.id, `Only points can be voided, not ${targetType}`);
+  }
+  const log = ledger.log().filter((x) => x.id !== e.targetEventId);
+  const rebuilt = run(s.format, log);
+  if (!rebuilt.ok) {
+    return fail(
+      rebuilt.error.code,
+      e.id,
+      `Voiding ${e.targetEventId} would make event ${rebuilt.error.eventId} invalid: ${rebuilt.error.message}`,
+    );
+  }
+  return {
+    ok: true,
+    state: rebuilt.state,
+    milestones: [],
+    rebuilt: { log, milestones: [...rebuilt.milestones], points: [...rebuilt.points] },
+  };
+}
+
+const ok = (state: MatchState, milestones: Milestone[]): Step => ({ ok: true, state, milestones });
+
+/** Fold over events, keeping the milestones and points of the effective log. */
+function run(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayOutput> {
+  let state = initialState(format);
+  let log: MatchEvent[] = [];
+  const seen = new Map<string, MatchEvent["type"]>();
+  const voided: string[] = [];
+  const ledger: Ledger = {
+    typeOf: (id) => seen.get(id),
+    isVoided: (id) => voided.includes(id),
+    log: () => log,
+  };
+  let milestones: Milestone[] = [];
+  let points: PointRecord[] = [];
+  for (const e of events) {
+    const r = step(state, e, ledger);
+    if (!r.ok) return r;
+    state = r.state;
+    seen.set(e.id, e.type);
+    if (r.rebuilt) {
+      log = r.rebuilt.log;
+      voided.push((e as Extract<MatchEvent, { type: "PointVoided" }>).targetEventId);
+      milestones = r.rebuilt.milestones;
+      points = r.rebuilt.points;
+    } else {
+      log.push(e);
+      milestones.push(...r.milestones);
+      if (r.point) points.push(r.point);
+    }
+  }
+  const engine = {
+    serverIndex: state.engine.serverIndex,
+    log,
+    seen: Object.fromEntries(seen),
+    voided,
+  };
+  return { ok: true, state: { ...state, engine }, milestones, points };
+}
+
+export function replay(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayOutput> {
+  return run(format, events);
+}
+
+export function effectiveEvents(events: readonly MatchEvent[]): MatchEvent[] {
+  const voided = new Set(
+    events.flatMap((e) => (e.type === "PointVoided" ? [e.targetEventId] : [])),
+  );
+  return events.filter((e) => e.type !== "PointVoided" && !voided.has(e.id));
+}

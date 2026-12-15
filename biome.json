@@ -34,12 +34,12 @@
           "level": "error",
           "options": {
             "paths": {
-              "@padel-coach-mgmt/db": "@padel-coach-mgmt/db is server-only: only apps/api may import it (S0 §2)."
+              "@padel-coach-mgmt/db": "@padel-coach-mgmt/db is server-only: only apps/api may import it (S0 \u00a72)."
             },
             "patterns": [
               {
                 "group": ["@padel-coach-mgmt/db/**"],
-                "message": "@padel-coach-mgmt/db is server-only: only apps/api may import it (S0 §2)."
+                "message": "@padel-coach-mgmt/db is server-only: only apps/api may import it (S0 \u00a72)."
               }
             ]
           }
@@ -59,6 +59,46 @@
         "rules": {
           "style": {
             "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/scoring-engine/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["node:*", "*"],
+                    "message": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "Math": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "crypto": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "performance": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "process": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "globalThis": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "window": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "setTimeout": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "setInterval": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals.",
+                  "fetch": "The scoring engine is pure (S1 \u00a72): no I/O, clocks, randomness or globals."
+                }
+              }
+            }
+          },
+          "suspicious": {
+            "noConsole": "error"
           }
         }
       }

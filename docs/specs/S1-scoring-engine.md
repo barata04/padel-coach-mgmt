@@ -104,7 +104,7 @@ function effectiveEvents(events: MatchEvent[]): MatchEvent[];   // strips voided
 - State is always recomputed with `replay` over `effectiveEvents`. There is no incremental "un-apply".
 
 ## 5. Errors (`Result.error.code`)
-`MATCH_NOT_STARTED`, `MATCH_ALREADY_STARTED`, `MATCH_FINISHED`, `UNKNOWN_VOID_TARGET`, `TARGET_ALREADY_VOIDED`, `INVALID_VOID_TARGET` (target is not a point), `SERVE_ORDER_CHANGE_MID_SET`, `INVALID_SERVE_ORDER` (teams don't alternate / duplicates), `WINNER_REQUIRED`.
+`MATCH_NOT_STARTED`, `MATCH_ALREADY_STARTED`, `MATCH_FINISHED`, `UNKNOWN_VOID_TARGET`, `TARGET_ALREADY_VOIDED`, `INVALID_VOID_TARGET` (target is not a point), `SERVE_ORDER_CHANGE_MID_SET`, `INVALID_SERVE_ORDER` (teams don't alternate / duplicates / wrong pair serves first), `WINNER_REQUIRED`, `DUPLICATE_EVENT_ID` (an event id is reused, including the id of a voided event).
 
 ## 6. Test matrix (minimum)
 
@@ -166,3 +166,18 @@ The UI (S2) shows these presets plus "Custom". Presets are plain data; adding on
 5. Formats: all FIP final-set variants supported via config; presets as in §8.
 6. Match tiebreak length configurable (7 or 10).
 7. Timed matches: `time_limit` end reason only; the winner rule belongs to S8.
+8. `ServeOrderChanged` may only reorder players **within** pairs: the pair serving a set's first game is fixed by the rotation (or by decision 3 after a tiebreak). An order whose first server is on the other pair → `INVALID_SERVE_ORDER`.
+9. Any point may be voided, not only the latest, as long as the remaining effective log still replays. If it doesn't (e.g. a later `ServeOrderChanged` becomes mid-set, or later points fall after the match end), the void is rejected with the underlying error code.
+10. `MatchEnded` before `MatchStarted` is accepted only for `walkover` (winner required) and `abandoned`; `retired` and `time_limit` → `MATCH_NOT_STARTED`.
+11. New error code `DUPLICATE_EVENT_ID` (§5).
+
+### Implementation interpretations (Claude, 2026-12-15, for owner review)
+- **Flags** are lists of teams (`readonly Team[]`): empty, one team, or both. At a golden or Star Point both teams have game point. `isDecisivePoint` is a boolean.
+- **Tiebreaks** emit no `GameWon` and have no break points. Game point in a tiebreak = the team that would win it; set and match points apply as usual.
+- **Rotation across sets** continues one slot per game, with a tiebreak counting as one game. This yields decision 3 without a special case. `MatchStarted.firstServer` picks the starting slot in `serveOrder`; after `ServeOrderChanged`, `serveOrder[0]` serves the set's first game.
+- **Sides** are `{ A: 'left' | 'right' }`, with B on the other end. No change of ends after the match-winning game. A tiebreak that ends exactly on a multiple of 6 points changes ends once (the set-end change), not twice.
+- **Voids:** `apply(PointVoided)` returns the recomputed state and no milestones. `replay` returns the milestones and point records of the **effective** log only, so an undone match point never leaves a second `MatchWon`.
+- **`MatchEnded`** with a winner emits `MatchWon { team, reason }`. Without one (abandoned, or time_limit without a winner), the match is finished with no winner and no `MatchWon`.
+- **`PointRecord.receiver`** is `detail.receiver ?? null`. `detail` is passed through untouched and not validated.
+- **An invalid `MatchFormat`** makes `initialState` throw (programmer error: formats are validated with Zod before they reach the engine). A match tiebreak must be to 7 or 10 points.
+- **Zod schemas** for these shapes in `packages/contracts` are deferred to S3, when sync first needs them.

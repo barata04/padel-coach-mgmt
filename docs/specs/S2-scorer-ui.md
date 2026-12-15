@@ -1,44 +1,66 @@
 # S2 — Scorer UI (offline only)
 
-> Status: **DRAFT**. Section 4 lists open owner decisions. Claude Code must not implement S2 until they are resolved and this status is READY.
+> Status: **READY** (2026-12-15). Decisions D1–D8 were made by the owner (§4). Claude Code may implement this slice.
 
 ## 1. Goal
 Score a real match end-to-end in the browser, on **any device** (phone, tablet, laptop), with no backend. Everything is stored locally (Dexie) and derived through `@padel-coach-mgmt/scoring-engine`. This is the first slice usable courtside.
 
 ## 2. Scope
-- Match setup: format preset (from S1 presets) → players → serve order → starting sides.
-- Live scoring at capture level **L1** (who won the point), undo, decisive-point receiver picker (S1 §4.1).
-- Scoreboard: sets, games, current points, server, pressure flags (break/set/match/decisive point), change-of-ends prompt.
-- Local match list (in progress / finished) and a simple finished-match summary (final score, points won per pair).
-- Local players list with quick "add guest" by name.
-- PWA install, offline after the first load.
-- PT + EN strings (ADR-019).
+- **Match setup** (D6):
+  - A pre-match **form** creates a *scheduled* match: format preset, both pairs, optional context.
+  - At the court, **Start match** asks for the first server (required) and the starting sides, then writes `MatchStarted`.
+- **Live scoring:**
+  - Capture level **L1** (who won the point).
+  - Undo and redo (D3).
+  - Decisive-point receiver picker (S1 §4.1).
+  - "Change serve order" before each set's first point.
+- **Scoreboard:** sets, games, current points, server, pressure flags (break/set/match/decisive point), a sides indicator and a change-of-ends prompt.
+- **Matches:** a local match list (scheduled / in progress / finished) and a simple finished-match summary (final score, points won per pair).
+- **Players:** a local players list with quick "add guest" by name.
+- **Backup (D7):** export and import of a match as JSON.
+- **App:** PWA install, offline after the first load, PT + EN strings (ADR-019).
 
-Out of scope: backend, sync, auth (S3); L2/L3 detail entry UI (S6/S9), unless decision D2 below changes the event model now; analytics beyond the basic summary.
+Out of scope:
+- Backend, sync and auth (S3).
+- The L2/L3 detail entry UI and the `PointAnnotated` engine event (S6, see D2).
+- Analytics beyond the basic summary.
 
 ## 3. Device targets (owner clarification, 2026-12-15)
 Not tablet-only. Ease of use on every device:
 
 | Device | Layout | Input |
 |---|---|---|
-| Phone, portrait | Scoreboard on top, two point buttons **stacked** | Touch |
-| Phone, landscape / tablet / laptop | Scoreboard on top, two point buttons **side by side** | Touch, mouse |
-| Laptop | Same as tablet | **Keyboard shortcuts** (see D8) |
+| Phone, portrait (portrait **and** width < 600 px) | Scoreboard on top, two point buttons **stacked**, pair A on top | Touch |
+| Phone, landscape | Compact scoreboard on top (short-height rule), two point buttons **side by side** | Touch |
+| Tablet (portrait or landscape) / laptop | Scoreboard on top, two point buttons **side by side**, pair A on the left | Touch, mouse |
+| Laptop | Same as tablet | **Keyboard shortcuts** (D8) |
 
-E2E (Playwright) runs at three viewports: phone portrait (390×844), tablet landscape (1180×820), laptop (1440×900).
+E2E (Playwright) runs at three viewports: phone portrait (390×844), tablet landscape (1180×820) and laptop (1440×900).
 
-## 4. Open decisions (owner)
+## 4. Decisions (owner, 2026-12-15)
 
-| # | Topic | Recommendation | Alternative |
-|---|---|---|---|
-| D1 | Button sides | Buttons **follow the court**: each pair's button is on the side where they play, and the buttons swap on change of ends (with a clear "Change ends" screen). On stacked phone layout, the pair at the far end is on top | Fixed: pair A always left/top |
-| D2 | Point details (affects engine) | Record the point on the first tap; details are added later through a new **`PointAnnotated { targetEventId, detail }`** event (small S1 amendment) | Hold the point until details are entered |
-| D3 | Mis-tap protection | Ignore repeat taps within ~600 ms; one-tap undo with a 5-second "Point undone · Redo" bar; no confirm dialogs during play | Confirm dialog on undo |
-| D4 | Screen and feedback | Screen Wake Lock during a match; visual flash + optional click sound (vibration where supported); high-contrast light theme by default, dark theme option | System theme only |
-| D5 | Orientation / layout | Responsive per §3: one screen design, stacked on narrow portrait, side by side otherwise | Separate phone design |
-| D6 | Match setup | Max 4 steps (preset → players → serve order → sides), with defaults so a quick match is 3 taps after picking players | Single long form |
-| D7 | Safety net before sync | "Export match (JSON)" in the match menu, plus "Import" for restore | None until S3 |
-| D8 | Keyboard shortcuts (laptop) | `←` / `→` = point for the pair on that side (follows D1); `Z` or `Backspace` = undo; `Y` = redo; `Esc` = match menu. Shown in a "?" help overlay | No shortcuts |
+| # | Topic | Decision |
+|---|---|---|
+| D1 | Button sides | **Fixed** for the first version. Pair A is always on the left in side-by-side layouts and on top when stacked, and each button shows the pair's names. The owner sometimes watches from behind the back glass, so the court's sides don't reliably match the screen. The engine's `sides` drives only the "Change ends" prompt and a sides indicator. "Follow the court" may be revisited later |
+| D2 | Point details | **Record on the first tap, annotate later** through a future `PointAnnotated { targetEventId, detail }` event. This is the accepted direction, but the engine change is **deferred to S6**, when the L2 entry UI first needs it. S2 is L1 only. The decisive-point receiver is chosen *before* the point (pre-filled picker), so it travels in `PointPlayed.detail.receiver` |
+| D3 | Mis-tap protection | (1) Point taps within ~600 ms of the previous one are ignored, across **both** buttons. (2) One-tap undo voids the latest effective point. (3) A 5-second "Point undone · Redo" bar follows each undo; repeated undos keep the bar and only the latest can be redone. (4) Redo scores the point again as a **new** `PointPlayed` with the same winner and detail, because voids can't be voided. (5) No confirm dialogs during play |
+| D4 | Screen and feedback | Screen Wake Lock during a match, reacquired on `visibilitychange`. A visual flash on every point. Click sound and vibration are optional, **off by default**; vibration works only where supported, never on iOS. A light high-contrast theme is the default, with a **manual** dark-theme toggle that doesn't follow the system setting |
+| D5 | Layout | One responsive design per §3: stacked buttons only on narrow portrait, side by side otherwise (tablet portrait included). Phone landscape uses a compact scoreboard so the buttons keep ≥ 64 px |
+| D6 | Match setup | **Single form, filled in before the match.** (1) It creates a `scheduled` match with no events: format, pairs, context. It can be edited until the match starts and is locked afterwards. (2) **Start match** at the court asks "Who serves first?" (four player buttons, required) and the starting sides (default, editable), then writes `MatchStarted`. (3) Serve order can be changed again before each set's first point. (4) A wrong side is fixed at any time with `SidesCorrected` |
+| D7 | Safety net before sync | **Export match (JSON)** and **Import** from the match menu. (1) The file format carries a `version` field from day one and is the contract S3 must accept. (2) Imports are validated with Zod schemas in `packages/contracts`, brought forward from S3. (3) If the match id already exists, the match is imported as a copy with new ids. (4) The app calls `navigator.storage.persist()` at first launch |
+| D8 | Keyboard shortcuts | `←` = point for pair A, `→` = point for pair B, always (fixed buttons, D1). `Z`/`Backspace` = undo, `Y` = redo, `Esc` = match menu, `Enter` = confirm "Change ends", `1`/`2` = pick the receiver on a decisive point, `?` = help overlay. Shortcuts are ignored while focus is in a text field and for auto-repeated keys, and the D3 guard applies. Keys are matched by physical key (`event.code`) |
 
 ## 5. Done when
-_To be completed once section 4 is decided._
+1. **E2E at all three viewports** (§3) covers:
+   - creating a match with the form, editing it, and seeing it locked once started;
+   - starting a match, where the first server is required;
+   - a full match to completion, including a tiebreak, a decisive point with the receiver picker, change-of-ends prompts and a serve-order change at a set start;
+   - undo and redo, including several undos in a row and the 600 ms repeat guard;
+   - export and re-import of a match, including import as a copy when the id exists.
+2. **A keyboard-only match** is scored end to end on the laptop viewport (D8). Shortcuts don't fire while typing in the form.
+3. **Offline:** after the first load, the app installs and scores a full match with the network disabled. Data survives a reload.
+4. **Derived score:** the scoreboard is always derived from the Dexie event log through the scoring engine, with no stored score (CLAUDE.md, ADR-001). After a reload, the replayed state equals the pre-reload state.
+5. **Wake Lock** is requested when a match is in progress and reacquired after the tab becomes visible again. Absence of the API is handled without errors.
+6. **Strings:** no hard-coded user-facing strings; PT and EN are both complete.
+7. **Touch targets:** point, undo and confirm controls on the scoring screen are ≥ 64 px in every layout, and contrast meets WCAG AA in both themes.
+8. **A real match** is scored on a device with no backend (roadmap "done when").

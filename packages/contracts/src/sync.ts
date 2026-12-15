@@ -90,3 +90,47 @@ export type ApiError = z.infer<typeof ApiError>;
 
 /** The owner's first passkey is registered with the setup token (S3 D2). */
 export const SETUP_TOKEN_CONTEXT_PREFIX = "owner-setup:";
+
+// ---------- pull (S3b) ----------
+
+/** Pages of changes since a cursor. Ask again with `cursor` while `more` is true. */
+const PageFields = { cursor: z.string().nullable(), more: z.boolean() };
+
+export const PulledPlayer = z.object({
+  id: Id,
+  displayName: z.string(),
+  isGuest: z.boolean(),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+  deletedAt: IsoDateTime.nullable(),
+});
+export type PulledPlayer = z.infer<typeof PulledPlayer>;
+export const PlayersPage = z.object({ items: z.array(PulledPlayer), ...PageFields });
+export type PlayersPage = z.infer<typeof PlayersPage>;
+
+export const PulledMatch = MatchFields.extend({
+  venue: z.string().nullable(),
+  court: z.string().nullable(),
+  scheduledAt: IsoDateTime.nullable(),
+  deletedAt: IsoDateTime.nullable(),
+  /** Who scores it now (ADR-004, ADR-024). */
+  lease: Lease,
+  /** The server's last event seq (0: none yet). */
+  lastSeq: z.int().min(0),
+});
+export type PulledMatch = z.infer<typeof PulledMatch>;
+export const MatchesPage = z.object({ items: z.array(PulledMatch), ...PageFields });
+export type MatchesPage = z.infer<typeof MatchesPage>;
+
+export const PulledEvent = z.object({
+  seq: z.int().min(1),
+  deviceId: Id,
+  createdAt: IsoDateTime,
+  event: z.looseObject({ id: Id, type: z.string() }),
+});
+export type PulledEvent = z.infer<typeof PulledEvent>;
+export const EventsPage = z.object({ events: z.array(PulledEvent), more: z.boolean() });
+export type EventsPage = z.infer<typeof EventsPage>;
+
+export const LeaseResponse = z.object({ lease: Lease });
+export type LeaseResponse = z.infer<typeof LeaseResponse>;

@@ -1,5 +1,5 @@
 import type { MatchFormat } from "@padel-coach-mgmt/scoring-engine";
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { matchEvents, matches, matchScorerLease, pairs, players } from "../schema/app.ts";
 
@@ -23,6 +23,9 @@ export interface Lease {
   readonly deviceId: string;
   readonly epoch: number;
 }
+
+/** Marks a row as written by the current transaction, for pulls (S3b). */
+export const touched = sql`pg_current_xact_id()`;
 
 export type SaveMatchResult =
   | { readonly kind: "created" | "updated" | "stale"; readonly lease: Lease }
@@ -113,7 +116,7 @@ export async function saveMatch(
       .update(matches)
       .set(
         started
-          ? { updatedAt: m.updatedAt, deletedAt: m.deletedAt ?? null }
+          ? { updatedAt: m.updatedAt, deletedAt: m.deletedAt ?? null, changeXid: touched }
           : {
               format: m.format,
               ...(await lineup(tx, ownerId, m)),
@@ -123,9 +126,59 @@ export async function saveMatch(
               scheduledAt: m.scheduledAt ?? null,
               updatedAt: m.updatedAt,
               deletedAt: m.deletedAt ?? null,
+              changeXid: touched,
             },
       )
       .where(eq(matches.id, m.id));
     return { kind: "updated", lease };
+  });
+}
+
+export type LeaseResult =
+  { readonly kind: "ok"; readonly lease: Lease } | { readonly kind: "not_found" };
+
+/** The current scorer of a match (ADR-004), for the old device's 30-second check (S3 D4). */
+export async function getLease(db: Db, ownerId: string, matchId: string): Promise<LeaseResult> {
+  const [row] = await db
+    .select({ deviceId: matchScorerLease.deviceId, epoch: matchScorerLease.epoch })
+    .from(matchScorerLease)
+    .innerJoin(matches, eq(matches.id, matchScorerLease.matchId))
+    .where(and(eq(matchScorerLease.matchId, matchId), eq(matches.ownerId, ownerId)));
+  return row ? { kind: "ok", lease: row } : { kind: "not_found" };
+}
+
+/**
+ * Explicit takeover (ADR-004): the calling device becomes the scorer and the epoch goes up, so
+ * the previous device's pending events are refused. Taking over a match this device already
+ * scores changes nothing.
+ */
+export async function takeOver(
+  db: Db,
+  ownerId: string,
+  matchId: string,
+  deviceId: string,
+): Promise<LeaseResult> {
+  return db.transaction(async (tx) => {
+    const [match] = await tx
+      .select({ ownerId: matches.ownerId })
+      .from(matches)
+      .where(eq(matches.id, matchId))
+      .for("update");
+    if (!match || match.ownerId !== ownerId) return { kind: "not_found" };
+    const [current] = await tx
+      .select()
+      .from(matchScorerLease)
+      .where(eq(matchScorerLease.matchId, matchId));
+    if (!current) throw new Error(`match ${matchId} has no lease`);
+    if (current.deviceId === deviceId) {
+      return { kind: "ok", lease: { deviceId, epoch: current.epoch } };
+    }
+    const epoch = current.epoch + 1;
+    await tx
+      .update(matchScorerLease)
+      .set({ deviceId, userId: ownerId, epoch, claimedAt: sql`now()` })
+      .where(eq(matchScorerLease.matchId, matchId));
+    await tx.update(matches).set({ changeXid: touched }).where(eq(matches.id, matchId));
+    return { kind: "ok", lease: { deviceId, epoch } };
   });
 }

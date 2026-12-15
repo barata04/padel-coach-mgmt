@@ -27,16 +27,24 @@ export async function createMatch(page: Page, preset = "Short sets to 4") {
   for (const name of Object.values(PLAYERS)) {
     await page.getByLabel("Add a guest by name").fill(name);
     await page.getByRole("button", { name: "Add guest" }).click();
-    await expect(page.getByLabel(/^Pair [AB], player [12]$/).filter({ hasText: name })).toHaveCount(
-      4,
-    );
+    await expect(page.getByLabel("Add a guest by name")).toHaveValue("");
   }
   await page.getByRole("button", { name: "Create match" }).click();
-  await expect(page.getByTestId("match-card").first()).toBeVisible();
+  await expect(ownMatchCard(page)).toBeVisible();
 }
 
+/**
+ * This device's newest match card. Signed-in tests share one owner, so matches pulled from other
+ * tests' devices can be listed too; those are scored elsewhere.
+ */
+export const ownMatchCard = (page: Page) =>
+  page
+    .getByTestId("match-card")
+    .filter({ hasNot: page.getByText("Scored on another device") })
+    .first();
+
 export async function startMatch(page: Page, firstServer: string = PLAYERS.A1) {
-  await page.getByTestId("match-card").first().getByRole("link", { name: "Start" }).click();
+  await ownMatchCard(page).getByRole("link", { name: "Start" }).click();
   await page.getByRole("button", { name: firstServer, exact: true }).click();
   await page.getByRole("button", { name: "Start match" }).click();
   await expect(page.getByTestId("point-A")).toBeVisible();

@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { MatchRecord } from "@padel-coach-mgmt/contracts";
 import { type MatchFormat, PRESETS, type PresetId } from "@padel-coach-mgmt/scoring-engine";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type UseFormRegisterReturn, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -144,10 +144,22 @@ export function MatchForm({
     const name = guestName.trim();
     if (!name) return;
     const player = await addPlayer(db, name, true);
-    setGuestName("");
+    // Clear the field only if it still holds this name: the next one may already be typed (a
+    // sync can hold the players table for a moment).
+    setGuestName((current) => (current.trim() === name ? "" : current));
     const empty = SLOTS.find((s) => !getValues(s));
     if (empty) setValue(empty, player.id, { shouldValidate: formState.isSubmitted });
   }
+
+  // A player chosen before its option rendered (new guest, or players arriving from a sync) shows
+  // as unselected in the native select; set the chosen ids again once the options are there.
+  useEffect(() => {
+    if (!players) return;
+    for (const s of SLOTS) {
+      const value = getValues(s);
+      if (value) setValue(s, value);
+    }
+  }, [players, getValues, setValue]);
 
   const slotError = (s: Slot) => formState.errors[s]?.message;
   const field = (name: string) => `${id}-${name}`;

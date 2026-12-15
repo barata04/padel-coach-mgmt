@@ -3,14 +3,29 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   ApiError,
   DEVICE_ID_HEADER,
+  EventsPage,
+  LeaseResponse,
+  MatchesPage,
   MatchSaved,
   MatchUpload,
   PlayerSaved,
+  PlayersPage,
   PlayerUpload,
+  type PulledMatch,
   PushRequest,
   PushResponse,
 } from "@padel-coach-mgmt/contracts";
-import { type Db, pushEvents, saveMatch, savePlayer } from "@padel-coach-mgmt/db";
+import {
+  type Db,
+  getLease,
+  listEvents,
+  matchesChangedSince,
+  playersChangedSince,
+  pushEvents,
+  saveMatch,
+  savePlayer,
+  takeOver,
+} from "@padel-coach-mgmt/db";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Auth } from "../auth.ts";
@@ -73,6 +88,83 @@ const postEvents = createRoute({
   security,
   request: { params: Params, body: { content: { "application/json": { schema: PushRequest } } } },
   responses: { 200: json(PushResponse, "One acknowledgement per event"), ...errors },
+});
+
+// ---------- pull and takeover (S3b) ----------
+
+const PageQuery = z.object({
+  after: z
+    .string()
+    .max(200)
+    .optional()
+    .openapi({ param: { name: "after", in: "query" } }),
+});
+
+const getPlayers = createRoute({
+  method: "get",
+  path: "/players",
+  tags: ["pull"],
+  security,
+  request: { query: PageQuery },
+  responses: { 200: json(PlayersPage, "Players changed since the cursor"), ...errors },
+});
+
+const getMatches = createRoute({
+  method: "get",
+  path: "/matches",
+  tags: ["pull"],
+  security,
+  request: { query: PageQuery },
+  responses: {
+    200: json(MatchesPage, "Matches changed since the cursor, with lease and last seq"),
+    ...errors,
+  },
+});
+
+/** Events per page when pulling a match's log. */
+export const EVENTS_PAGE = 1000;
+
+const getEvents = createRoute({
+  method: "get",
+  path: "/matches/{id}/events",
+  tags: ["pull"],
+  security,
+  request: {
+    params: Params,
+    query: z.object({
+      afterSeq: z.coerce
+        .number()
+        .int()
+        .min(0)
+        .default(0)
+        .openapi({ param: { name: "afterSeq", in: "query" } }),
+    }),
+  },
+  responses: {
+    200: json(EventsPage, "The match's events after afterSeq, in server order"),
+    ...errors,
+  },
+});
+
+const getLeaseRoute = createRoute({
+  method: "get",
+  path: "/matches/{id}/lease",
+  tags: ["lease"],
+  security,
+  request: { params: Params },
+  responses: { 200: json(LeaseResponse, "Who scores the match now"), ...errors },
+});
+
+const postTakeover = createRoute({
+  method: "post",
+  path: "/matches/{id}/lease/takeover",
+  tags: ["lease"],
+  security,
+  request: { params: Params },
+  responses: {
+    200: json(LeaseResponse, "This device now scores the match (ADR-004); the epoch went up"),
+    ...errors,
+  },
 });
 
 export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
@@ -183,6 +275,68 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
       default:
         return c.json({ results: [...r.results] }, 200);
     }
+  });
+
+  app.openapi(getPlayers, async (c) => {
+    const page = await playersChangedSince(
+      deps.db,
+      c.var.ownerId,
+      c.req.valid("query").after ?? null,
+    );
+    return c.json({ items: [...page.items], cursor: page.cursor, more: page.more }, 200);
+  });
+
+  app.openapi(getMatches, async (c) => {
+    const page = await matchesChangedSince(
+      deps.db,
+      c.var.ownerId,
+      c.req.valid("query").after ?? null,
+    );
+    const items = page.items.map(({ players, venue, court, scheduledAt, ...m }) => ({
+      ...m,
+      // Stored formats and contexts passed the upload schema, so they still match it.
+      format: m.format as PulledMatch["format"],
+      context: m.context as PulledMatch["context"],
+      pairA: [players[0], players[1]] as [string, string],
+      pairB: [players[2], players[3]] as [string, string],
+      venue,
+      court,
+      scheduledAt,
+    }));
+    return c.json({ items, cursor: page.cursor, more: page.more }, 200);
+  });
+
+  app.openapi(getEvents, async (c) => {
+    const { id } = c.req.valid("param");
+    const rows = await listEvents(
+      deps.db,
+      c.var.ownerId,
+      id,
+      c.req.valid("query").afterSeq,
+      EVENTS_PAGE + 1,
+    );
+    if (!rows) return fail(c, 404, { code: "MATCH_NOT_FOUND", message: "No such match" });
+    const events = rows.slice(0, EVENTS_PAGE).map((r) => ({
+      seq: r.seq,
+      deviceId: r.deviceId,
+      createdAt: r.createdAt,
+      event: r.payload as { id: string; type: string },
+    }));
+    return c.json({ events, more: rows.length > EVENTS_PAGE }, 200);
+  });
+
+  app.openapi(getLeaseRoute, async (c) => {
+    const r = await getLease(deps.db, c.var.ownerId, c.req.valid("param").id);
+    if (r.kind === "not_found")
+      return fail(c, 404, { code: "MATCH_NOT_FOUND", message: "No such match" });
+    return c.json({ lease: r.lease }, 200);
+  });
+
+  app.openapi(postTakeover, async (c) => {
+    const r = await takeOver(deps.db, c.var.ownerId, c.req.valid("param").id, c.var.deviceId);
+    if (r.kind === "not_found")
+      return fail(c, 404, { code: "MATCH_NOT_FOUND", message: "No such match" });
+    return c.json({ lease: r.lease }, 200);
   });
 
   return app;

@@ -11,6 +11,7 @@ import {
 import type { AppDB, LocalEvent, LocalMatch, Rejection } from "@/db/db";
 import { deviceId } from "@/db/repo";
 import type { ApiCall } from "./api";
+import { PullFailed, pull } from "./pull";
 
 /**
  * `done`: nothing left that can be sent now. `unauthenticated`: paused until the owner signs in
@@ -179,10 +180,22 @@ async function pushEvents(db: AppDB, api: ApiCall, device: string, m: LocalMatch
 }
 
 let running: Promise<SyncOutcome> | null = null;
+let queued: Promise<SyncOutcome> | null = null;
 
-/** One pass of the outbox. Concurrent calls share the pass in flight. */
+/**
+ * One pass of the outbox. A call while a pass is in flight gets one more pass after it (shared
+ * by every call meanwhile), since the running pass may have read the data before the change
+ * that asked for it.
+ */
 export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
-  running ??= (async () => {
+  if (running) {
+    queued ??= running.then(() => {
+      queued = null;
+      return syncOnce(db, api);
+    });
+    return queued;
+  }
+  running = (async () => {
     try {
       const device = await deviceId(db);
       await syncPlayers(db, api, device);
@@ -197,6 +210,12 @@ export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
           continue;
         await pushEvents(db, api, device, m);
       }
+      // What other devices changed: players, matches, leases, and events scored elsewhere.
+      await pull(db, api, device).catch((e: unknown) => {
+        if (!(e instanceof PullFailed)) throw e;
+        if (!e.response) throw new Stop("offline");
+        stopFor(e.response.status);
+      });
       return "done";
     } catch (e) {
       if (e instanceof Stop) return e.outcome;

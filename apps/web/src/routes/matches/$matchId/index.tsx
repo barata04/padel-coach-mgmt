@@ -9,6 +9,7 @@ import { PointButtons } from "@/components/scoring/PointButtons";
 import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
 import { Scoreboard } from "@/components/scoring/Scoreboard";
 import { UndoBar } from "@/components/scoring/UndoBar";
+import { ScoredElsewhere } from "@/components/sync/ScoredElsewhere";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
@@ -18,10 +19,12 @@ import {
   EngineRejected,
   endMatch,
   exportMatch,
+  MatchReadOnly,
   scorePoint,
   undo,
 } from "@/db/repo";
 import { latestUndoable, other, pairOf, teamOf } from "@/domain/match";
+import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { useMatch } from "@/hooks/useMatch";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -34,12 +37,15 @@ export const Route = createFileRoute("/matches/$matchId/")({
   component: ScoreMatch,
 });
 
-/** Engine rejections can only come from stale UI state (e.g. a double submit); ignore them. */
+/**
+ * Engine rejections can only come from stale UI state (e.g. a double submit), and read-only
+ * refusals from a takeover landing mid-tap; ignore them.
+ */
 async function ignoreRejected(p: Promise<unknown>): Promise<void> {
   try {
     await p;
   } catch (e) {
-    if (!(e instanceof EngineRejected)) throw e;
+    if (!(e instanceof EngineRejected || e instanceof MatchReadOnly)) throw e;
   }
 }
 
@@ -55,8 +61,14 @@ function ScoreMatch() {
   const [dialog, setDialog] = useState<"end" | "settings" | "help" | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  const live = view?.status === "live";
+  // Read-only: another device scores it, or refused points wait for review (ADR-004, S3 D5).
+  const readOnly = !!view && !view.scoredHere;
+  const live = view?.status === "live" && !readOnly;
   useWakeLock(live);
+  useLeaseWatch(
+    matchId,
+    live ? "scoring" : readOnly && view?.status === "live" && !view.rejected ? "watching" : "off",
+  );
 
   // Re-render when the Redo bar expires.
   const redo = ui.redo;
@@ -78,7 +90,7 @@ function ScoreMatch() {
   const pointsBlocked = !live || endsPending || choiceDue !== null;
   const redoVisible =
     redoUntil > Math.max(now, Date.now() - 1) && (ui.redo?.points.length ?? 0) > 0;
-  const canUndo = !!state && !!latestUndoable(state);
+  const canUndo = !readOnly && !!state && !!latestUndoable(state);
   const anyDialogOpen = menuOpen || dialog !== null;
 
   async function onPoint(team: Team) {
@@ -93,7 +105,11 @@ function ScoreMatch() {
   }
 
   async function onUndo() {
-    const undone = await undo(db, matchId);
+    if (!canUndo) return;
+    const undone = await undo(db, matchId).catch((e: unknown) => {
+      if (e instanceof MatchReadOnly) return undefined;
+      throw e;
+    });
     setReceiver(null);
     if (undone?.type === "PointPlayed") {
       ui.pushUndone(
@@ -166,7 +182,9 @@ function ScoreMatch() {
         />
       )}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {view.status === "finished" ? (
+        {readOnly && (view.status !== "finished" || view.rejected > 0) ? (
+          <ScoredElsewhere matchId={matchId} leaseLost={view.leaseLost} rejected={view.rejected} />
+        ) : view.status === "finished" ? (
           <section className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
             <h2 className="font-bold text-2xl">{t("score.finished")}</h2>
             {state.winner && (

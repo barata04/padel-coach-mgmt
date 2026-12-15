@@ -4,8 +4,9 @@ import type { MatchRecord, StoredEvent } from "@padel-coach-mgmt/contracts";
 import { type PlayerRef, replay } from "@padel-coach-mgmt/scoring-engine";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
-import type { LocalPlayer } from "@/db/db";
+import type { LocalEvent, LocalPlayer } from "@/db/db";
 import { db } from "@/db/db";
+import { isScoredHere } from "@/db/repo";
 import { type MatchStatus, playerIdsBySlot, replayStored, statusOf } from "@/domain/match";
 
 export interface MatchView {
@@ -17,6 +18,12 @@ export interface MatchView {
   readonly names: Record<PlayerRef, string>;
   /** The latest effective point changed ends (S1 §4.5), so the scorer should be told. */
   readonly endsChangedByLastPoint: boolean;
+  /** New events can be recorded here: this device holds the lease and nothing awaits review. */
+  readonly scoredHere: boolean;
+  /** Another device holds the lease (ADR-004). */
+  readonly leaseLost: boolean;
+  /** Events the server refused, waiting for review (S3 D5). */
+  readonly rejected: number;
 }
 
 async function load(matchId: string) {
@@ -57,6 +64,16 @@ export function useMatch(matchId: string): MatchView | null | undefined {
     };
     const status = statusOf(events, replayed.state);
     const endsChangedByLastPoint = status === "live" && lastPointChangedEnds(match, replayed);
-    return { match, events, status, replayed, names, endsChangedByLastPoint };
+    return {
+      match,
+      events,
+      status,
+      replayed,
+      names,
+      endsChangedByLastPoint,
+      scoredHere: isScoredHere(match, events),
+      leaseLost: !!match.leaseLost,
+      rejected: events.filter((e: LocalEvent) => e.sync === "rejected").length,
+    };
   }, [data]);
 }

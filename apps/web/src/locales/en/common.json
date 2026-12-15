@@ -34,7 +34,10 @@
     "summary": "Summary",
     "delete": "Delete",
     "deleteTitle": "Delete this match?",
-    "deleteBody": "The match and all its points are removed from this device. Export it first if you want a copy."
+    "deleteBody": "The match and all its points are removed from this device. Export it first if you want a copy.",
+    "view": "View match",
+    "elsewhere": "Scored on another device",
+    "needsReview": "Needs review"
   },
   "import": {
     "action": "Import match",
@@ -228,5 +231,51 @@
     "body": "These were scored before sync existed. Uploading keeps them in your account and on your other devices.",
     "upload": "Upload",
     "notNow": "Not now"
+  },
+  "lease": {
+    "elsewhere": "Scored on another device",
+    "elsewhereBody": "Another device is scoring this match. You can follow it here, or take over scoring.",
+    "moved": "Scoring moved to another device",
+    "takeOver": "Take over scoring",
+    "confirmTitle": "Take over scoring?",
+    "confirmBody": "This device becomes the scorer. The other device stops scoring, and any points it records offline won't be accepted.",
+    "error": {
+      "offline": "Taking over needs a connection. Try again when you're online.",
+      "unauthenticated": "Sign in to take over scoring.",
+      "failed": "The server couldn't hand over scoring. Try again."
+    }
+  },
+  "review": {
+    "title": "Refused points",
+    "refused": "Some points weren't accepted",
+    "waiting_one": "{{count}} change from this device wasn't accepted by the server. Review it before scoring continues here.",
+    "waiting_other": "{{count}} changes from this device weren't accepted by the server. Review them before scoring continues here.",
+    "open": "Review",
+    "introMoved": "Another device took over scoring, so the server didn't accept these changes from this device. They were never merged into the match.",
+    "introRefused": "The server didn't accept these changes from this device. They were never merged into the match.",
+    "none": "Nothing to review.",
+    "export": "Export JSON",
+    "discard": "Discard",
+    "discardTitle_one": "Discard {{count}} change?",
+    "discardTitle_other": "Discard {{count}} changes?",
+    "discardBody": "They are removed from this device and the match continues from the server's copy. Export them first if you want to keep them.",
+    "event": {
+      "MatchStarted": "Match started",
+      "PointPlayed": "Point",
+      "PointVoided": "Undo",
+      "ServerChosen": "Server chosen",
+      "ServeOrderChanged": "Serve order changed",
+      "SidesCorrected": "Sides corrected",
+      "MatchEnded": "Match ended"
+    },
+    "reason": {
+      "LEASE_LOST": "another device scores this match",
+      "STALE_EPOCH": "another device scores this match",
+      "ENGINE_REJECTED": "doesn't fit the score on the server",
+      "EVENT_ID_CONFLICT": "conflicts with a change already on the server",
+      "SEQ_CONFLICT": "conflicts with a change already on the server",
+      "INVALID_EVENT": "not a valid change",
+      "PRECEDING_EVENT_REJECTED": "an earlier change was refused"
+    }
   }
 }

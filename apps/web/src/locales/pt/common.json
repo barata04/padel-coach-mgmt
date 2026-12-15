@@ -34,7 +34,10 @@
     "summary": "Resumo",
     "delete": "Apagar",
     "deleteTitle": "Apagar este jogo?",
-    "deleteBody": "O jogo e todos os pontos são removidos deste dispositivo. Exporte-o primeiro se quiser uma cópia."
+    "deleteBody": "O jogo e todos os pontos são removidos deste dispositivo. Exporte-o primeiro se quiser uma cópia.",
+    "view": "Ver jogo",
+    "elsewhere": "Marcado noutro dispositivo",
+    "needsReview": "Requer revisão"
   },
   "import": {
     "action": "Importar jogo",
@@ -228,5 +231,51 @@
     "body": "Estes jogos foram registados antes da sincronização existir. Ao enviá-los, ficam na sua conta e nos seus outros dispositivos.",
     "upload": "Enviar",
     "notNow": "Agora não"
+  },
+  "lease": {
+    "elsewhere": "Marcado noutro dispositivo",
+    "elsewhereBody": "Outro dispositivo está a marcar este jogo. Pode acompanhá-lo aqui ou passar a marcar neste.",
+    "moved": "A marcação passou para outro dispositivo",
+    "takeOver": "Passar a marcar aqui",
+    "confirmTitle": "Passar a marcar neste dispositivo?",
+    "confirmBody": "Este dispositivo passa a marcar. O outro deixa de marcar, e os pontos que registe sem ligação não serão aceites.",
+    "error": {
+      "offline": "Precisa de ligação para passar a marcar. Tente de novo quando estiver online.",
+      "unauthenticated": "Inicie sessão para passar a marcar.",
+      "failed": "O servidor não conseguiu passar a marcação. Tente de novo."
+    }
+  },
+  "review": {
+    "title": "Pontos recusados",
+    "refused": "Alguns pontos não foram aceites",
+    "waiting_one": "{{count}} alteração deste dispositivo não foi aceite pelo servidor. Reveja-a antes de continuar a marcar aqui.",
+    "waiting_other": "{{count}} alterações deste dispositivo não foram aceites pelo servidor. Reveja-as antes de continuar a marcar aqui.",
+    "open": "Rever",
+    "introMoved": "Outro dispositivo passou a marcar, por isso o servidor não aceitou estas alterações deste dispositivo. Nunca foram juntas ao jogo.",
+    "introRefused": "O servidor não aceitou estas alterações deste dispositivo. Nunca foram juntas ao jogo.",
+    "none": "Nada para rever.",
+    "export": "Exportar JSON",
+    "discard": "Descartar",
+    "discardTitle_one": "Descartar {{count}} alteração?",
+    "discardTitle_other": "Descartar {{count}} alterações?",
+    "discardBody": "São removidas deste dispositivo e o jogo continua a partir da cópia do servidor. Exporte-as primeiro se as quiser guardar.",
+    "event": {
+      "MatchStarted": "Início do jogo",
+      "PointPlayed": "Ponto",
+      "PointVoided": "Anular",
+      "ServerChosen": "Escolha de quem serve",
+      "ServeOrderChanged": "Ordem de serviço alterada",
+      "SidesCorrected": "Lados corrigidos",
+      "MatchEnded": "Fim do jogo"
+    },
+    "reason": {
+      "LEASE_LOST": "outro dispositivo marca este jogo",
+      "STALE_EPOCH": "outro dispositivo marca este jogo",
+      "ENGINE_REJECTED": "não encaixa no resultado do servidor",
+      "EVENT_ID_CONFLICT": "entra em conflito com uma alteração já no servidor",
+      "SEQ_CONFLICT": "entra em conflito com uma alteração já no servidor",
+      "INVALID_EVENT": "alteração inválida",
+      "PRECEDING_EVENT_REJECTED": "uma alteração anterior foi recusada"
+    }
   }
 }

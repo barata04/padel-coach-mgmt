@@ -84,7 +84,9 @@ test("'Not now' keeps them on the device", async ({ page }) => {
         const open = indexedDB.open("padel-coach-mgmt");
         open.onsuccess = () => {
           const req = open.result.transaction("matches").objectStore("matches").getAll();
-          req.onsuccess = () => resolve(req.result[0].id);
+          // Matches pulled from other signed-in tests are listed too: find the held one.
+          req.onsuccess = () =>
+            resolve(req.result.find((m: { localOnly?: boolean }) => m.localOnly).id);
         };
       }),
   );

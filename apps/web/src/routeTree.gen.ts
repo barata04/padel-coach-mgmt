@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as MatchesNewRouteImport } from './routes/matches/new'
 import { Route as MatchesMatchIdIndexRouteImport } from './routes/matches/$matchId/index'
 import { Route as MatchesMatchIdEditRouteImport } from './routes/matches/$matchId/edit'
+import { Route as MatchesMatchIdReviewRouteImport } from './routes/matches/$matchId/review'
 import { Route as MatchesMatchIdStartRouteImport } from './routes/matches/$matchId/start'
 import { Route as MatchesMatchIdSummaryRouteImport } from './routes/matches/$matchId/summary'
 
@@ -54,6 +55,11 @@ const MatchesMatchIdEditRoute = MatchesMatchIdEditRouteImport.update({
   path: '/matches/$matchId/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MatchesMatchIdReviewRoute = MatchesMatchIdReviewRouteImport.update({
+  id: '/matches/$matchId/review',
+  path: '/matches/$matchId/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MatchesMatchIdStartRoute = MatchesMatchIdStartRouteImport.update({
   id: '/matches/$matchId/start',
   path: '/matches/$matchId/start',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
+  '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
   '/matches/$matchId/': typeof MatchesMatchIdIndexRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
+  '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
   '/matches/$matchId': typeof MatchesMatchIdIndexRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
+  '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
   '/matches/$matchId/': typeof MatchesMatchIdIndexRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
+    | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
     | '/matches/$matchId/'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
+    | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
     | '/matches/$matchId'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
+    | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
     | '/matches/$matchId/'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   MatchesNewRoute: typeof MatchesNewRoute
   MatchesMatchIdEditRoute: typeof MatchesMatchIdEditRoute
+  MatchesMatchIdReviewRoute: typeof MatchesMatchIdReviewRoute
   MatchesMatchIdStartRoute: typeof MatchesMatchIdStartRoute
   MatchesMatchIdSummaryRoute: typeof MatchesMatchIdSummaryRoute
   MatchesMatchIdIndexRoute: typeof MatchesMatchIdIndexRoute
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchesMatchIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/matches/$matchId/review': {
+      id: '/matches/$matchId/review'
+      path: '/matches/$matchId/review'
+      fullPath: '/matches/$matchId/review'
+      preLoaderRoute: typeof MatchesMatchIdReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/matches/$matchId/start': {
       id: '/matches/$matchId/start'
       path: '/matches/$matchId/start'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   MatchesNewRoute: MatchesNewRoute,
   MatchesMatchIdEditRoute: MatchesMatchIdEditRoute,
+  MatchesMatchIdReviewRoute: MatchesMatchIdReviewRoute,
   MatchesMatchIdStartRoute: MatchesMatchIdStartRoute,
   MatchesMatchIdSummaryRoute: MatchesMatchIdSummaryRoute,
   MatchesMatchIdIndexRoute: MatchesMatchIdIndexRoute,

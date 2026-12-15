@@ -6,6 +6,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -18,6 +19,13 @@ import {
 import { user } from "./auth.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "string" });
+/**
+ * The id of the transaction that last wrote a row (S3b pull). A pull returns only rows written by
+ * transactions older than every one still running, so a late commit is never skipped.
+ */
+const xid8 = customType<{ data: string; driverData: string }>({ dataType: () => "xid8" });
+export const changeXid = () => xid8("change_xid").notNull().default(sql`pg_current_xact_id()`);
+
 const owner = () =>
   text("owner_id")
     .notNull()
@@ -34,8 +42,12 @@ export const players = pgTable(
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
     deletedAt: ts("deleted_at"),
+    changeXid: changeXid(),
   },
-  (t) => [index("players_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("players_owner_idx").on(t.ownerId),
+    index("players_owner_change_idx").on(t.ownerId, t.changeXid, t.id),
+  ],
 );
 
 /** A pair, unique per unordered pair of players; derived when a match is saved (S3 D7). */
@@ -89,8 +101,12 @@ export const matches = pgTable(
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
     deletedAt: ts("deleted_at"),
+    changeXid: changeXid(),
   },
-  (t) => [index("matches_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("matches_owner_idx").on(t.ownerId),
+    index("matches_owner_change_idx").on(t.ownerId, t.changeXid, t.id),
+  ],
 );
 
 /** Append-only. `seq` is assigned by the server; `client_seq` is the device's position. */

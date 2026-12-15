@@ -40,6 +40,13 @@ describe("sides", () => {
     expect(ofType(r.milestones, "SidesChanged")).toHaveLength(8);
   });
 
+  it("a tiebreak ending on a multiple of 6 points (7-5) changes ends once, not twice", () => {
+    const r = run(f, log().start().games("AAAAABBBBB AB").points("AAAAABBBBB AA"));
+    // 6 changes in the 12 games + 1 after tiebreak point 6 + 1 at set end (none extra at point 12).
+    expect(r.state.sets[0]?.tieBreak).toEqual({ A: 7, B: 5 });
+    expect(ofType(r.milestones, "SidesChanged")).toHaveLength(8);
+  });
+
   it("change every 6 points of a match tiebreak", () => {
     const mtb = fmt({ finalSet: { kind: "match_tiebreak", points: 10 } });
     const l = log().start().games("AAAAAA BBBBBB");

@@ -1,5 +1,5 @@
 # ADR-004: Offline strategy
-Status: Accepted
+Status: Accepted (lease claiming amended by ADR-024, 2026-12-15)
 Date: 2026-12-15
 
 ## Context
@@ -33,6 +33,7 @@ Live scoring happens courtside on a tablet, where Wi-Fi is unreliable. A full ma
 - Events from a device without the current lease are rejected.
 - **Takeover is explicit**: another device can take over (confirmation dialog), which increments `epoch`. The previous device is notified via its SSE stream (ADR-007), stops scoring, and must reconcile any pending events. These are rejected and flagged so a human can decide, never auto-merged.
 - Claiming or taking over requires connectivity. Scoring after that does not.
+  - **Amended by ADR-024:** the device that creates a match holds its lease, so only a takeover needs connectivity.
 
 ## Consequences
 - No extra infrastructure; the full sync logic is owned and testable.

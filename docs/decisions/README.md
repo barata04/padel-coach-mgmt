@@ -9,7 +9,7 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-001 | Event-sourced point log as the source of truth | **Accepted** (2026-12-15) | Append-only match events; score, state and stats always derived via the scoring engine. See `01-domain-model.md` |
 | ADR-002 | Language & monorepo layout | **Accepted** (2026-12-15) | TypeScript end-to-end, pnpm workspaces. Shared `scoring-engine` package used by client and server. Must scale horizontally (stateless API, no in-process state) |
 | ADR-003 | Frontend framework | **Accepted** (2026-12-15) | React + Vite, SPA/PWA. Owner decides every frontend library separately (ADR-011…019) |
-| ADR-004 | Offline strategy | **Accepted** (2026-12-15) | Hand-rolled outbox (Dexie + idempotent batch POST), single-writer scorer lease with explicit takeover. See `ADR-004-offline-strategy.md` |
+| ADR-004 | Offline strategy | **Accepted** (2026-12-15) | Hand-rolled outbox (Dexie + idempotent batch POST), single-writer scorer lease with explicit takeover. See `ADR-004-offline-strategy.md`. Lease claiming amended by ADR-024 |
 | ADR-005 | Backend framework | **Accepted** (2026-12-15) | Hono on Node |
 | ADR-006 | Database & data access | **Accepted** (2026-12-15) | PostgreSQL + Drizzle pinned to stable 0.45.x behind a repository layer. See `ADR-006-database-and-data-access.md` |
 | ADR-007 | Real-time transport | **Accepted** (2026-12-15) | POST up, SSE down (`id` = event seq, `Last-Event-ID` replay), Postgres LISTEN/NOTIFY as signal-only fan-out; NATS when triggers hit. See `ADR-007-real-time.md` |
@@ -29,6 +29,7 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-021 | Background jobs | **Accepted** (2026-12-15) | pg-boss (Postgres-backed queue). Jobs enqueued in the same transaction as the triggering event; workers in-process first, separate `worker` container later |
 | ADR-022 | Runtime | **Accepted** (2026-12-15) | Node.js LTS (not Bun) |
 | ADR-023 | Repo tooling & licence | **Accepted** (2026-12-15) | Biome, Turborepo, mise, Conventional Commits + commitlint, no versioning (SHA tags), Lefthook, **AGPL-3.0-only**. See `specs/S0-foundations.md` §4 |
+| ADR-024 | Scorer lease claimed at match creation | **Accepted** (2026-12-15) | The device that creates a match holds its lease; only a takeover needs the network. Amends ADR-004. See `ADR-024-lease-claimed-at-creation.md` |
 
 ## Slice decisions
 
@@ -38,6 +39,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 |---|---|---|
 | S1 — Scoring engine | `specs/S1-scoring-engine.md` §10 (decisions 1–15; 12–15 added for S2) | 2026-12-15 |
 | S2 — Scorer UI | `specs/S2-scorer-ui.md` §4 (D1–D8), amended by S1 decisions 12–15 | 2026-12-15 |
+| S3a/S3b — Persistence & sync | `specs/S3-persistence-and-sync.md` §5 (D1–D11); D3 recorded as ADR-024 | 2026-12-15 |
 
 ## Template
 

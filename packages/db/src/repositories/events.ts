@@ -1,10 +1,11 @@
 // The append-only match event log (ADR-001) and its idempotent batch push (ADR-004; S3 §3).
 import type { MatchFormat } from "@padel-coach-mgmt/scoring-engine";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { matchEvents, matches, matchScorerLease } from "../schema/app.ts";
 import { canonicalJson } from "./canonical.ts";
-import type { Lease } from "./matches.ts";
+import { isoTimestamp } from "./iso.ts";
+import { type Lease, touched } from "./matches.ts";
 
 export interface IncomingEvent {
   readonly eventId: string;
@@ -202,6 +203,8 @@ export async function pushEvents(db: Db, input: PushInput): Promise<PushOutcome>
         })),
       );
       const last = lastSeq + accepted.length;
+      // Other devices see the match change in their next pull (S3b).
+      await tx.update(matches).set({ changeXid: touched }).where(eq(matches.id, input.matchId));
       // A signal only (ADR-007): S5's SSE reads the events back from the table.
       await tx.execute(
         sql`select pg_notify('match_events', ${JSON.stringify({ matchId: input.matchId, seq: last })})`,
@@ -211,18 +214,29 @@ export async function pushEvents(db: Db, input: PushInput): Promise<PushOutcome>
   });
 }
 
-/** The stored log of a match, in server order. */
-export async function listEvents(db: Db, ownerId: string, matchId: string) {
+/** A page of a match's stored log after `afterSeq`, in server order; null if no such match. */
+export async function listEvents(
+  db: Db,
+  ownerId: string,
+  matchId: string,
+  afterSeq = 0,
+  limit = 1000,
+) {
+  const [match] = await db
+    .select({ ownerId: matches.ownerId })
+    .from(matches)
+    .where(eq(matches.id, matchId));
+  if (!match || match.ownerId !== ownerId) return null;
   return db
     .select({
       seq: matchEvents.seq,
       eventId: matchEvents.eventId,
-      clientSeq: matchEvents.clientSeq,
       deviceId: matchEvents.deviceId,
       payload: matchEvents.payload,
+      createdAt: isoTimestamp(matchEvents.clientCreatedAt),
     })
     .from(matchEvents)
-    .innerJoin(matches, eq(matches.id, matchEvents.matchId))
-    .where(and(eq(matchEvents.matchId, matchId), eq(matches.ownerId, ownerId)))
-    .orderBy(asc(matchEvents.seq));
+    .where(and(eq(matchEvents.matchId, matchId), gt(matchEvents.seq, afterSeq)))
+    .orderBy(asc(matchEvents.seq))
+    .limit(limit);
 }

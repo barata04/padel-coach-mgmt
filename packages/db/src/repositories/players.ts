@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { players } from "../schema/app.ts";
 
@@ -34,6 +34,7 @@ export async function savePlayer(db: Db, ownerId: string, p: PlayerInput): Promi
         isGuest: values.isGuest,
         updatedAt: values.updatedAt,
         deletedAt: values.deletedAt,
+        changeXid: sql`pg_current_xact_id()`,
       },
       setWhere: and(eq(players.ownerId, ownerId), lt(players.updatedAt, values.updatedAt)),
     })

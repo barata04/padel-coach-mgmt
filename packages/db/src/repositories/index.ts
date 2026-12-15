@@ -8,7 +8,15 @@ export {
   pushEvents,
   type ValidateEvents,
 } from "./events.ts";
-export { type Lease, type MatchInput, type SaveMatchResult, saveMatch } from "./matches.ts";
+export {
+  getLease,
+  type Lease,
+  type LeaseResult,
+  type MatchInput,
+  type SaveMatchResult,
+  saveMatch,
+  takeOver,
+} from "./matches.ts";
 export {
   countPasskeys,
   countUsers,
@@ -19,3 +27,10 @@ export {
   putSetupToken,
 } from "./owner.ts";
 export { type PlayerInput, type SaveResult, savePlayer } from "./players.ts";
+export {
+  type MatchChange,
+  matchesChangedSince,
+  type Page,
+  type PlayerChange,
+  playersChangedSince,
+} from "./pull.ts";

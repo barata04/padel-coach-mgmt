@@ -16,6 +16,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@padel-coach-mgmt/scoring-engine": "workspace:*",
     "@padel-coach-mgmt/tsconfig": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:"

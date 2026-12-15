@@ -1,0 +1,175 @@
+import { CLUB_STANDARD } from "@padel-coach-mgmt/scoring-engine";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initialServeOrder, replayStored } from "@/domain/match";
+import { AppDB } from "./db";
+import {
+  addPlayer,
+  chooseServer,
+  createMatch,
+  deleteMatch,
+  EngineRejected,
+  endMatch,
+  exportMatch,
+  importMatch,
+  scorePoint,
+  startMatch,
+  undo,
+  updateMatch,
+} from "./repo";
+
+let db: AppDB;
+let n = 0;
+
+beforeEach(() => {
+  n += 1;
+  db = new AppDB(`test-${n}`);
+});
+afterEach(async () => {
+  await db.delete();
+});
+
+async function newMatch() {
+  const [a1, a2, b1, b2] = await Promise.all(
+    ["Ana", "Bea", "Carla", "Dina"].map((name) => addPlayer(db, name)),
+  );
+  return createMatch(db, {
+    format: CLUB_STANDARD,
+    pairA: [a1?.id ?? "", a2?.id ?? ""],
+    pairB: [b1?.id ?? "", b2?.id ?? ""],
+    context: "friendly",
+  });
+}
+
+async function stateOf(matchId: string) {
+  const match = await db.matches.get(matchId);
+  const events = await db.events.where("matchId").equals(matchId).sortBy("seq");
+  if (!match) throw new Error("no match");
+  return { events, ...replayStored(match, events) };
+}
+
+describe("initialServeOrder", () => {
+  it("puts the first server's partner third and the other pair as a placeholder", () => {
+    expect(initialServeOrder("A1")).toEqual(["A1", "B1", "A2", "B2"]);
+    expect(initialServeOrder("B2")).toEqual(["B2", "A1", "B1", "A2"]);
+  });
+});
+
+describe("event log", () => {
+  it("starts a match and appends points with consecutive seq numbers", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "B2", startSideA: "right" });
+    await scorePoint(db, m.id, "A");
+    await scorePoint(db, m.id, "B", { receiver: "A1" });
+    const { events, state, points } = await stateOf(m.id);
+    expect(events.map((e) => e.seq)).toEqual([1, 2, 3]);
+    expect(new Set(events.map((e) => e.deviceId)).size).toBe(1);
+    expect(state.server).toBe("B2");
+    expect(state.sides).toEqual({ A: "right" });
+    expect(points.at(-1)?.receiver).toBe("A1");
+  });
+
+  it("writes nothing when the engine rejects the event", async () => {
+    const m = await newMatch();
+    await expect(scorePoint(db, m.id, "A")).rejects.toBeInstanceOf(EngineRejected);
+    expect(await db.events.count()).toBe(0);
+  });
+
+  it("returns the engine's milestones", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    for (let i = 0; i < 3; i++) await scorePoint(db, m.id, "A");
+    const { milestones } = await scorePoint(db, m.id, "A");
+    expect(milestones.map((x) => x.type)).toEqual(["GameWon", "SidesChanged"]);
+  });
+
+  it("undo cancels the latest point, then a server choice, in reverse order", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    for (let i = 0; i < 4; i++) await scorePoint(db, m.id, "A");
+    await chooseServer(db, m.id, "B2");
+    await scorePoint(db, m.id, "B");
+
+    expect((await undo(db, m.id))?.type).toBe("PointPlayed");
+    expect((await undo(db, m.id))?.type).toBe("ServerChosen");
+    expect((await stateOf(m.id)).state.serverChoiceDue).toBe("B");
+    expect((await undo(db, m.id))?.type).toBe("PointPlayed");
+    expect((await stateOf(m.id)).state.game.display).toEqual({ A: "40", B: "0" });
+  });
+
+  it("undo with nothing to undo returns null", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    expect(await undo(db, m.id)).toBeNull();
+  });
+});
+
+describe("matches", () => {
+  it("edits a scheduled match but not a started one", async () => {
+    const m = await newMatch();
+    const { id: _id, createdAt: _c, updatedAt: _u, ...input } = m;
+    await updateMatch(db, m.id, { ...input, court: "3" });
+    expect((await db.matches.get(m.id))?.court).toBe("3");
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    await expect(updateMatch(db, m.id, { ...input, court: "4" })).rejects.toThrow();
+  });
+
+  it("deletes scheduled and finished matches, not live ones", async () => {
+    const scheduled = await newMatch();
+    await deleteMatch(db, scheduled.id);
+    expect(await db.matches.get(scheduled.id)).toBeUndefined();
+
+    const live = await newMatch();
+    await startMatch(db, live.id, { firstServer: "A1", startSideA: "left" });
+    await expect(deleteMatch(db, live.id)).rejects.toThrow();
+
+    await endMatch(db, live.id, "abandoned");
+    await deleteMatch(db, live.id);
+    expect(await db.events.where("matchId").equals(live.id).count()).toBe(0);
+  });
+});
+
+describe("export / import", () => {
+  async function playedMatch() {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    await scorePoint(db, m.id, "A");
+    await scorePoint(db, m.id, "B");
+    await undo(db, m.id);
+    return m;
+  }
+
+  it("re-imports into an empty database with the same ids", async () => {
+    const m = await playedMatch();
+    const file = JSON.parse(JSON.stringify(await exportMatch(db, m.id)));
+    const other = new AppDB(`test-${n}-other`);
+    try {
+      expect(await importMatch(other, file)).toEqual({ ok: true, matchId: m.id, asCopy: false });
+      expect(await other.events.count()).toBe(4);
+      expect(await other.players.count()).toBe(4);
+    } finally {
+      await other.delete();
+    }
+  });
+
+  it("imports as a copy with new ids when the match already exists", async () => {
+    const m = await playedMatch();
+    const file = await exportMatch(db, m.id);
+    const r = await importMatch(db, file);
+    expect(r).toMatchObject({ ok: true, asCopy: true });
+    if (!r.ok) return;
+    expect(r.matchId).not.toBe(m.id);
+    const copy = await stateOf(r.matchId);
+    const original = await stateOf(m.id);
+    expect(copy.state.game).toEqual(original.state.game);
+    expect(copy.events.map((e) => e.event.id)).not.toContain(original.events[0]?.event.id);
+    expect(await db.players.count()).toBe(4);
+  });
+
+  it("rejects an invalid file and a log that does not replay", async () => {
+    expect(await importMatch(db, { kind: "nope" })).toEqual({ ok: false, reason: "invalid_file" });
+    const m = await playedMatch();
+    const file = await exportMatch(db, m.id);
+    const broken = { ...file, events: file.events.slice(1).map((e, i) => ({ ...e, seq: i + 1 })) };
+    expect(await importMatch(db, broken)).toEqual({ ok: false, reason: "log_does_not_replay" });
+  });
+});

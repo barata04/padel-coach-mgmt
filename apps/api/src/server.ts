@@ -1,17 +1,36 @@
 import { serve } from "@hono/node-server";
+import { createDatabase } from "@padel-coach-mgmt/db";
 import { createApp } from "./app.ts";
+import { createAuth } from "./auth.ts";
+import { loadEnv } from "./env.ts";
+import { issueSetupTokenIfNeeded } from "./setup-token.ts";
 
-const port = Number(process.env.PORT ?? 3000);
+const log = (level: string, msg: string, extra: object = {}) =>
+  console.log(JSON.stringify({ level, msg, ...extra }));
 
-const server = serve({ fetch: createApp().fetch, port }, (info) => {
-  console.log(JSON.stringify({ level: "info", msg: "api listening", port: info.port }));
-});
+const env = loadEnv();
+const database = createDatabase(env.DATABASE_URL);
+const auth = createAuth(database.db, env);
+
+const setupToken = await issueSetupTokenIfNeeded(database.db, env);
+if (setupToken) {
+  // S3 D2: the owner registers the first passkey with this token, at /setup, within one hour.
+  log("warn", "owner setup required", { setupToken, path: "/setup", expiresInMinutes: 60 });
+}
+
+const server = serve(
+  { fetch: createApp({ db: database.db, auth, env }).fetch, port: env.PORT },
+  (info) => {
+    log("info", "api listening", { port: info.port });
+  },
+);
 
 function shutdown(signal: string) {
-  console.log(JSON.stringify({ level: "info", msg: "shutting down", signal }));
-  server.close((err) => {
+  log("info", "shutting down", { signal });
+  server.close(async (err) => {
+    await database.close();
     if (err) {
-      console.error(JSON.stringify({ level: "error", msg: "shutdown failed", err: String(err) }));
+      log("error", "shutdown failed", { err: String(err) });
       process.exit(1);
     }
     process.exit(0);

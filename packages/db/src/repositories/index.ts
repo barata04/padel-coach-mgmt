@@ -10,10 +10,12 @@ export {
 } from "./events.ts";
 export { type Lease, type MatchInput, type SaveMatchResult, saveMatch } from "./matches.ts";
 export {
+  countPasskeys,
   countUsers,
   deleteSetupToken,
   findUserByEmail,
   getSetupToken,
+  ping,
   putSetupToken,
 } from "./owner.ts";
 export { type PlayerInput, type SaveResult, savePlayer } from "./players.ts";

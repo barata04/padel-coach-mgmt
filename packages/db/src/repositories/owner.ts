@@ -1,8 +1,8 @@
 // The owner account and its one-time setup token (S3 D2, D9).
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { ownerSetupToken } from "../schema/app.ts";
-import { user } from "../schema/auth.ts";
+import { passkey, user } from "../schema/auth.ts";
 
 export async function countUsers(db: Db): Promise<number> {
   const [row] = await db.select({ n: count() }).from(user);
@@ -32,4 +32,15 @@ export async function getSetupToken(db: Db) {
 
 export async function deleteSetupToken(db: Db): Promise<void> {
   await db.delete(ownerSetupToken);
+}
+
+/** No passkey at all means the owner can't sign in yet, so a setup token is offered (S3 D2). */
+export async function countPasskeys(db: Db): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(passkey);
+  return row?.n ?? 0;
+}
+
+/** Readiness: the database answers. */
+export async function ping(db: Db): Promise<void> {
+  await db.execute(sql`select 1`);
 }

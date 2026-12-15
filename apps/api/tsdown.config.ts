@@ -3,7 +3,7 @@ import { defineConfig } from "tsdown";
 // Bundle the API into one self-contained ESM file. Workspace packages export TS
 // source, and Node won't type-strip files under node_modules, so they must be bundled.
 export default defineConfig({
-  entry: ["src/server.ts"],
+  entry: ["src/server.ts", "src/migrate.ts"],
   format: "esm",
   platform: "node",
   target: "node26",

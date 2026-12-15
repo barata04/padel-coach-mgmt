@@ -1,0 +1,105 @@
+import { expect, type Page } from "@playwright/test";
+
+export const PLAYERS = { A1: "Ana", A2: "Bea", B1: "Carla", B2: "Dina" } as const;
+
+/** English UI, clean database; the clock is faked so the 600 ms tap guard can be skipped. */
+export async function setup(page: Page, opts: { clock?: boolean; theme?: "light" | "dark" } = {}) {
+  await page.addInitScript((theme) => {
+    if (!localStorage.getItem("padel-coach-mgmt.settings")) {
+      localStorage.setItem(
+        "padel-coach-mgmt.settings",
+        JSON.stringify({
+          state: { language: "en", theme, sound: false, vibration: false },
+          version: 0,
+        }),
+      );
+    }
+  }, opts.theme ?? "light");
+  if (opts.clock !== false) await page.clock.install();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "New match" })).toBeVisible();
+}
+
+/** Creates a scheduled match with four guests through the form. */
+export async function createMatch(page: Page, preset = "Short sets to 4") {
+  await page.getByRole("link", { name: "New match" }).click();
+  await page.getByLabel("Preset").selectOption({ label: preset });
+  for (const name of Object.values(PLAYERS)) {
+    await page.getByLabel("Add a guest by name").fill(name);
+    await page.getByRole("button", { name: "Add guest" }).click();
+    await expect(page.getByLabel(/^Pair [AB], player [12]$/).filter({ hasText: name })).toHaveCount(
+      4,
+    );
+  }
+  await page.getByRole("button", { name: "Create match" }).click();
+  await expect(page.getByTestId("match-card").first()).toBeVisible();
+}
+
+export async function startMatch(page: Page, firstServer: string = PLAYERS.A1) {
+  await page.getByTestId("match-card").first().getByRole("link", { name: "Start" }).click();
+  await page.getByRole("button", { name: firstServer, exact: true }).click();
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByTestId("point-A")).toBeVisible();
+}
+
+/** Lets the 600 ms tap guard pass (faked clock). */
+export async function pastGuard(page: Page) {
+  await page.clock.runFor(700);
+}
+
+/** Runs `action` and waits until the scoring screen shows one more stored event. */
+export async function andSaved(page: Page, action: () => Promise<void>) {
+  const screen = page.getByTestId("scoring");
+  const before = await screen.getAttribute("data-events");
+  await action();
+  await expect(screen).not.toHaveAttribute("data-events", before ?? "");
+}
+
+export async function tap(page: Page, team: "A" | "B") {
+  await andSaved(page, () => page.getByTestId(`point-${team}`).click());
+  await pastGuard(page);
+}
+
+export const changeEnds = (page: Page) => page.getByRole("dialog", { name: "Change ends" });
+export const serverChoice = (page: Page) => page.getByRole("dialog", { name: /^Who serves for/ });
+
+/** Answers any prompt shown: change of ends (OK), then the server choice (first player). */
+export async function answerPrompts(page: Page): Promise<{ ends: number; choices: number }> {
+  const count = { ends: 0, choices: 0 };
+  for (;;) {
+    if (await changeEnds(page).isVisible()) {
+      await changeEnds(page).getByRole("button", { name: /OK/ }).click();
+      await expect(changeEnds(page)).toBeHidden();
+      count.ends += 1;
+    } else if (await serverChoice(page).isVisible()) {
+      await andSaved(page, () => serverChoice(page).getByRole("button").first().click());
+      count.choices += 1;
+    } else {
+      return count;
+    }
+  }
+}
+
+/** Plays points ("AAB…"), answering prompts after each; returns the prompts answered. */
+export async function play(page: Page, seq: string) {
+  const total = { ends: 0, choices: 0 };
+  for (const ch of seq.replace(/\s/g, "")) {
+    await tap(page, ch as "A" | "B");
+    const c = await answerPrompts(page);
+    total.ends += c.ends;
+    total.choices += c.choices;
+  }
+  return total;
+}
+
+/** The current game's points, e.g. expectPoints(page, "30", "15"). */
+export async function expectPoints(page: Page, a: string, b: string) {
+  await expect(page.getByTestId("points-A")).toHaveText(a);
+  await expect(page.getByTestId("points-B")).toHaveText(b);
+}
+
+/** Games of set `i` (0-based), e.g. expectGames(page, 0, 2, 1). */
+export async function expectGames(page: Page, i: number, a: number, b: number) {
+  await expect(page.getByTestId(`set-${i}-A`)).toHaveText(String(a));
+  await expect(page.getByTestId(`set-${i}-B`)).toHaveText(String(b));
+}

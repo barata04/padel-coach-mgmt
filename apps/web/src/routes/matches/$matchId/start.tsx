@@ -4,6 +4,7 @@ import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/components/AppHeader";
+import { ScoredElsewhere } from "@/components/sync/ScoredElsewhere";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { db } from "@/db/db";
@@ -27,6 +28,15 @@ function StartMatch() {
   if (view === null) return <p className="p-4">{t("match.notFound")}</p>;
   if (view.status !== "scheduled") {
     return <Navigate to="/matches/$matchId" params={{ matchId }} replace />;
+  }
+  if (!view.scoredHere) {
+    // Created on another device, which holds the lease (ADR-024): start it there, or take over.
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <AppHeader title={t("start.title")} back="/" />
+        <ScoredElsewhere matchId={matchId} leaseLost={view.leaseLost} rejected={view.rejected} />
+      </div>
+    );
   }
   const { names } = view;
   const pairName = (t2: "A" | "B") => `${names[`${t2}1`]} / ${names[`${t2}2`]}`;

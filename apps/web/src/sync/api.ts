@@ -7,7 +7,7 @@ export interface ApiResponse {
 }
 
 export type ApiCall = (
-  method: "PUT" | "POST",
+  method: "GET" | "PUT" | "POST",
   path: string,
   body: unknown,
   deviceId: string,
@@ -18,8 +18,11 @@ export const callApi: ApiCall = async (method, path, body, deviceId) => {
   const res = await fetch(`/api${path}`, {
     method,
     credentials: "same-origin",
-    headers: { "content-type": "application/json", [DEVICE_ID_HEADER]: deviceId },
-    body: JSON.stringify(body),
+    headers: {
+      [DEVICE_ID_HEADER]: deviceId,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const text = await res.text();
   let parsed: unknown = null;

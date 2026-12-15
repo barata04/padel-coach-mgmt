@@ -98,7 +98,7 @@ function Home() {
 
 function MatchCard({ item }: { item: MatchListItem }) {
   const { t } = useTranslation();
-  const { match, status, state, pairNames } = item;
+  const { match, status, state, pairNames, elsewhere, needsReview } = item;
   const preset = presetOf(match.format);
   const winner = state.winner ? pairNames[state.winner] : null;
   return (
@@ -111,6 +111,11 @@ function MatchCard({ item }: { item: MatchListItem }) {
         </div>
         <div className="flex flex-col items-end gap-1">
           <Badge variant="outline">{t(`presets.${preset}`)}</Badge>
+          {needsReview ? (
+            <Badge variant="destructive">{t("home.needsReview")}</Badge>
+          ) : (
+            elsewhere && <Badge variant="secondary">{t("home.elsewhere")}</Badge>
+          )}
           {status !== "scheduled" && (
             <span className="font-mono text-lg tabular-nums">{scoreText(state)}</span>
           )}
@@ -135,7 +140,7 @@ function MatchCard({ item }: { item: MatchListItem }) {
         {status === "live" && (
           <Button asChild size="touch">
             <Link to="/matches/$matchId" params={{ matchId: match.id }}>
-              {t("home.continue")}
+              {t(elsewhere || needsReview ? "home.view" : "home.continue")}
             </Link>
           </Button>
         )}

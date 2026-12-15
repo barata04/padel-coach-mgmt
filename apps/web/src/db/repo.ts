@@ -23,6 +23,22 @@ import { initialServeOrder, latestUndoable, replayStored, statusOf } from "@/dom
 import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "./db";
 
 /** The engine refused an event; nothing was written. */
+/**
+ * The match can't be scored on this device: another device holds its lease, or some of its
+ * events were rejected and wait for review (ADR-004, S3 D5).
+ */
+export class MatchReadOnly extends Error {
+  constructor(readonly matchId: string) {
+    super(`Match ${matchId} is read-only on this device`);
+    this.name = "MatchReadOnly";
+  }
+}
+
+/** Whether new events can be recorded for this match on this device. */
+export function isScoredHere(match: LocalMatch, events: readonly LocalEvent[]) {
+  return !match.leaseLost && !events.some((e) => e.sync === "rejected");
+}
+
 export class EngineRejected extends Error {
   constructor(readonly error: EngineError) {
     super(error.message);
@@ -133,6 +149,23 @@ export async function deleteMatch(db: AppDB, id: string): Promise<void> {
 
 // ---------- the event log ----------
 
+/**
+ * Deletes a match's rejected events from this device, once the owner has reviewed them (S3 D5).
+ * The one exception to the append-only log: these events never reached the server and never
+ * will. Returns how many were discarded.
+ */
+export async function discardRejected(db: AppDB, matchId: string): Promise<number> {
+  return db.transaction("rw", db.events, db.matches, async () => {
+    const rejected = await db.events
+      .where("matchId")
+      .equals(matchId)
+      .and((e) => e.sync === "rejected")
+      .primaryKeys();
+    await db.events.bulkDelete(rejected);
+    return rejected.length;
+  });
+}
+
 export interface Appended {
   readonly event: MatchEvent;
   readonly milestones: readonly Milestone[];
@@ -145,6 +178,7 @@ export async function append(db: AppDB, matchId: string, event: MatchEvent): Pro
     const match = await db.matches.get(matchId);
     if (!match) throw new Error(`No match ${matchId}`);
     const events = await eventsOf(db, matchId);
+    if (!isScoredHere(match, events)) throw new MatchReadOnly(matchId);
     const r = apply(replayStored(match, events).state, event);
     if (!r.ok) throw new EngineRejected(r.error);
     await db.events.add({
@@ -231,7 +265,15 @@ export async function exportMatch(db: AppDB, matchId: string): Promise<MatchExpo
     const ids = [...match.pairA, ...match.pairB];
     const players = (await db.players.bulkGet(ids)).filter((p): p is LocalPlayer => !!p);
     // The file carries the match itself, not this device's sync bookkeeping.
-    const { deletedAt, localOnly, uploadedVersion, leaseEpoch, leaseLost, ...record } = match;
+    const {
+      deletedAt,
+      localOnly,
+      uploadedVersion,
+      leaseEpoch,
+      leaseLost,
+      serverLastSeq,
+      ...record
+    } = match;
     return {
       kind: MATCH_EXPORT_KIND,
       version: 1,

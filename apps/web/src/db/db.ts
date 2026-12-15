@@ -38,8 +38,13 @@ export type LocalMatch = MatchRecord & {
   readonly uploadedVersion?: string;
   /** This device's scorer lease (ADR-024), once the server has the match. */
   readonly leaseEpoch?: number;
-  /** Another device holds the lease: nothing more is pushed for this match. */
+  /**
+   * Another device holds the lease: nothing more is pushed for this match, and it is read-only
+   * here until this device takes over (ADR-004). Set for matches pulled from another device too.
+   */
   readonly leaseLost?: boolean;
+  /** The server's last event seq at the last pull (S3b): newer events are pulled. */
+  readonly serverLastSeq?: number;
 };
 
 export class AppDB extends Dexie {

@@ -30,6 +30,7 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-022 | Runtime | **Accepted** (2026-12-15) | Node.js LTS (not Bun) |
 | ADR-023 | Repo tooling & licence | **Accepted** (2026-12-15) | Biome, Turborepo, mise, Conventional Commits + commitlint, no versioning (SHA tags), Lefthook, **AGPL-3.0-only**. See `specs/S0-foundations.md` §4 |
 | ADR-024 | Scorer lease claimed at match creation | **Accepted** (2026-12-15) | The device that creates a match holds its lease; only a takeover needs the network. Amends ADR-004. See `ADR-024-lease-claimed-at-creation.md` |
+| ADR-025 | API origin | **Accepted** (2026-12-15) | The API is served under `/api` on the web app's origin (Vite proxy in dev, Caddy in prod): first-party cookies, one passkey domain, no CORS. See `ADR-025-api-same-origin.md` |
 
 ## Slice decisions
 

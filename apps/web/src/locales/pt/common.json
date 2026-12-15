@@ -2,7 +2,195 @@
   "app": {
     "title": "Padel Coach Mgmt"
   },
+  "nav": {
+    "back": "Voltar"
+  },
+  "common": {
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "vs": "vs"
+  },
+  "settings": {
+    "title": "Definições",
+    "description": "Guardadas neste dispositivo.",
+    "language": "Idioma",
+    "theme": "Tema",
+    "themeLight": "Claro (alto contraste)",
+    "themeDark": "Escuro",
+    "sound": "Som de clique em cada ponto",
+    "vibration": "Vibrar em cada ponto (se suportado)"
+  },
   "home": {
-    "tagline": "Gestão de jogos, marcador ao vivo e estatísticas de padel"
+    "newMatch": "Novo jogo",
+    "empty": "Ainda não há jogos. Crie um para começar.",
+    "section": {
+      "live": "A decorrer",
+      "scheduled": "Agendados",
+      "finished": "Terminados"
+    },
+    "start": "Começar",
+    "edit": "Editar",
+    "continue": "Continuar a marcar",
+    "summary": "Resumo",
+    "delete": "Apagar",
+    "deleteTitle": "Apagar este jogo?",
+    "deleteBody": "O jogo e todos os pontos são removidos deste dispositivo. Exporte-o primeiro se quiser uma cópia."
+  },
+  "import": {
+    "action": "Importar jogo",
+    "invalidFile": "Este ficheiro não é uma exportação de jogo válida.",
+    "badLog": "Os pontos deste jogo não batem certo, por isso não foi importado.",
+    "imported": "Jogo importado.",
+    "importedAsCopy": "Este jogo já existe aqui, por isso foi importado como cópia."
+  },
+  "players": {
+    "title": "Jogadores",
+    "name": "Nome",
+    "add": "Adicionar jogador",
+    "empty": "Ainda não há jogadores.",
+    "guest": "Convidado"
+  },
+  "presets": {
+    "FIP_PRO_2026": "FIP Pro 2026 (Star Point)",
+    "CLUB_STANDARD": "Clube (ponto de ouro, super tie-break)",
+    "MINI_SETS": "Sets curtos a 4",
+    "SINGLE_SET": "Set único",
+    "custom": "Personalizado"
+  },
+  "deuce": {
+    "advantage": "Vantagem",
+    "golden_point": "Ponto de ouro",
+    "star_point": "Star Point"
+  },
+  "finalSet": {
+    "standard": "Set normal",
+    "advantage_set": "Set de vantagem (sem tie-break)",
+    "match_tiebreak": "Super tie-break a {{points}}"
+  },
+  "context": {
+    "friendly": "Amigável",
+    "league": "Liga",
+    "tournament": "Torneio"
+  },
+  "form": {
+    "newTitle": "Novo jogo",
+    "editTitle": "Editar jogo",
+    "create": "Criar jogo",
+    "save": "Guardar alterações",
+    "locked": "Este jogo já começou, por isso os detalhes não podem ser alterados.",
+    "format": "Formato",
+    "preset": "Predefinição",
+    "bestOf": "Sets",
+    "bestOfValue_one": "{{count}} set",
+    "bestOfValue_other": "Melhor de {{count}}",
+    "gamesPerSet": "Jogos por set",
+    "tieBreak": "Tie-break",
+    "tieBreakOn": "Em igualdade (6-6 ou 4-4)",
+    "tieBreakOff": "Nenhum (ganhar por 2 jogos)",
+    "deuceMode": "Iguais",
+    "finalSet": "Set decisivo",
+    "players": "Jogadores",
+    "slot": {
+      "a1": "Dupla A, jogador 1",
+      "a2": "Dupla A, jogador 2",
+      "b1": "Dupla B, jogador 1",
+      "b2": "Dupla B, jogador 2"
+    },
+    "choosePlayer": "Escolha um jogador",
+    "error": {
+      "required": "Escolha um jogador.",
+      "distinct": "Os quatro jogadores têm de ser diferentes."
+    },
+    "guestName": "Adicionar convidado pelo nome",
+    "addGuest": "Adicionar convidado",
+    "details": "Detalhes",
+    "context": "Tipo",
+    "scheduledAt": "Data e hora",
+    "venue": "Local",
+    "court": "Campo"
+  },
+  "match": {
+    "notFound": "Jogo não encontrado."
+  },
+  "start": {
+    "title": "Começar jogo",
+    "whoServes": "Quem serve primeiro?",
+    "sides": "De que lado começa {{pair}}?",
+    "start": "Começar jogo",
+    "chooseServerFirst": "Escolha quem serve primeiro para começar."
+  },
+  "sides": {
+    "left": "Esquerdo",
+    "right": "Direito"
+  },
+  "score": {
+    "title": "{{a}} vs {{b}}",
+    "scoreboard": "Marcador",
+    "serving": "(a servir)",
+    "serverIs": "{{name}} está a servir",
+    "starPoint": "Star Point",
+    "goldenPoint": "Ponto de ouro",
+    "matchPoint": "Match point",
+    "setPoint": "Set point",
+    "breakPoint": "Break point",
+    "tieBreak": "Tie-break",
+    "matchTieBreak": "Super tie-break",
+    "sidesLine": "{{pair}}: {{side}}",
+    "pointFor": "Ponto para {{pair}}",
+    "point": "Ponto",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "pointUndone": "Ponto desfeito",
+    "finished": "Jogo terminado"
+  },
+  "prompt": {
+    "changeEnds": "Mudar de campo",
+    "ok": "OK",
+    "whoServes": "Quem serve por {{pair}}?",
+    "whoReceives": "Quem recebe?"
+  },
+  "menu": {
+    "title": "Menu do jogo",
+    "export": "Exportar jogo (JSON)",
+    "correctSides": "Corrigir lados (trocar de campo)",
+    "end": "Terminar jogo…",
+    "matches": "Voltar aos jogos"
+  },
+  "end": {
+    "title": "Terminar jogo",
+    "description": "Termina o jogo agora e mantém o resultado atual.",
+    "reason": "Motivo",
+    "winner": "Vencedor",
+    "chooseWinner": "Escolha o vencedor",
+    "noWinner": "Sem vencedor",
+    "confirm": "Terminar jogo"
+  },
+  "endReason": {
+    "retired": "Desistência",
+    "walkover": "Falta de comparência",
+    "abandoned": "Interrompido",
+    "time_limit": "Limite de tempo"
+  },
+  "summary": {
+    "title": "Resumo do jogo",
+    "winner": "Vencedor: {{name}}",
+    "noWinner": "Sem vencedor",
+    "points": "Pontos ganhos",
+    "totalPoints_one": "{{count}} ponto jogado",
+    "totalPoints_other": "{{count}} pontos jogados",
+    "duration_one": "{{count}} minuto",
+    "duration_other": "{{count}} minutos"
+  },
+  "help": {
+    "title": "Atalhos de teclado",
+    "description": "Para marcar num portátil ou tablet com teclado.",
+    "pointA": "Ponto para a dupla A (botão da esquerda)",
+    "pointB": "Ponto para a dupla B (botão da direita)",
+    "undo": "Desfazer",
+    "redo": "Refazer (enquanto a barra está visível)",
+    "choose": "Escolher quem serve, ou quem recebe num ponto decisivo",
+    "changeEnds": "Confirmar mudança de campo",
+    "menu": "Menu do jogo",
+    "help": "Esta ajuda"
   }
 }

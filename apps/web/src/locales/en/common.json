@@ -2,7 +2,195 @@
   "app": {
     "title": "Padel Coach Mgmt"
   },
+  "nav": {
+    "back": "Back"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "vs": "vs"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Saved on this device.",
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light (high contrast)",
+    "themeDark": "Dark",
+    "sound": "Click sound on every point",
+    "vibration": "Vibrate on every point (where supported)"
+  },
   "home": {
-    "tagline": "Padel match manager, live scorer and analytics"
+    "newMatch": "New match",
+    "empty": "No matches yet. Create one to get started.",
+    "section": {
+      "live": "In progress",
+      "scheduled": "Scheduled",
+      "finished": "Finished"
+    },
+    "start": "Start",
+    "edit": "Edit",
+    "continue": "Continue scoring",
+    "summary": "Summary",
+    "delete": "Delete",
+    "deleteTitle": "Delete this match?",
+    "deleteBody": "The match and all its points are removed from this device. Export it first if you want a copy."
+  },
+  "import": {
+    "action": "Import match",
+    "invalidFile": "This file isn't a valid match export.",
+    "badLog": "This match's points don't add up, so it wasn't imported.",
+    "imported": "Match imported.",
+    "importedAsCopy": "This match already exists here, so it was imported as a copy."
+  },
+  "players": {
+    "title": "Players",
+    "name": "Name",
+    "add": "Add player",
+    "empty": "No players yet.",
+    "guest": "Guest"
+  },
+  "presets": {
+    "FIP_PRO_2026": "FIP Pro 2026 (Star Point)",
+    "CLUB_STANDARD": "Club (golden point, super tiebreak)",
+    "MINI_SETS": "Short sets to 4",
+    "SINGLE_SET": "Single set",
+    "custom": "Custom"
+  },
+  "deuce": {
+    "advantage": "Advantage",
+    "golden_point": "Golden point",
+    "star_point": "Star Point"
+  },
+  "finalSet": {
+    "standard": "Normal set",
+    "advantage_set": "Advantage set (no tiebreak)",
+    "match_tiebreak": "Super tiebreak to {{points}}"
+  },
+  "context": {
+    "friendly": "Friendly",
+    "league": "League",
+    "tournament": "Tournament"
+  },
+  "form": {
+    "newTitle": "New match",
+    "editTitle": "Edit match",
+    "create": "Create match",
+    "save": "Save changes",
+    "locked": "This match has started, so its details can't be changed.",
+    "format": "Format",
+    "preset": "Preset",
+    "bestOf": "Sets",
+    "bestOfValue_one": "{{count}} set",
+    "bestOfValue_other": "Best of {{count}}",
+    "gamesPerSet": "Games per set",
+    "tieBreak": "Tiebreak",
+    "tieBreakOn": "At equal games (6-6 or 4-4)",
+    "tieBreakOff": "None (win by 2 games)",
+    "deuceMode": "Deuce",
+    "finalSet": "Deciding set",
+    "players": "Players",
+    "slot": {
+      "a1": "Pair A, player 1",
+      "a2": "Pair A, player 2",
+      "b1": "Pair B, player 1",
+      "b2": "Pair B, player 2"
+    },
+    "choosePlayer": "Choose a player",
+    "error": {
+      "required": "Choose a player.",
+      "distinct": "The four players must be different."
+    },
+    "guestName": "Add a guest by name",
+    "addGuest": "Add guest",
+    "details": "Details",
+    "context": "Type",
+    "scheduledAt": "Date and time",
+    "venue": "Venue",
+    "court": "Court"
+  },
+  "match": {
+    "notFound": "Match not found."
+  },
+  "start": {
+    "title": "Start match",
+    "whoServes": "Who serves first?",
+    "sides": "{{pair}} starts on which side?",
+    "start": "Start match",
+    "chooseServerFirst": "Choose who serves first to start."
+  },
+  "sides": {
+    "left": "Left",
+    "right": "Right"
+  },
+  "score": {
+    "title": "{{a}} vs {{b}}",
+    "scoreboard": "Scoreboard",
+    "serving": "(serving)",
+    "serverIs": "{{name}} is serving",
+    "starPoint": "Star Point",
+    "goldenPoint": "Golden point",
+    "matchPoint": "Match point",
+    "setPoint": "Set point",
+    "breakPoint": "Break point",
+    "tieBreak": "Tiebreak",
+    "matchTieBreak": "Super tiebreak",
+    "sidesLine": "{{pair}}: {{side}}",
+    "pointFor": "Point for {{pair}}",
+    "point": "Point",
+    "undo": "Undo",
+    "redo": "Redo",
+    "pointUndone": "Point undone",
+    "finished": "Match finished"
+  },
+  "prompt": {
+    "changeEnds": "Change ends",
+    "ok": "OK",
+    "whoServes": "Who serves for {{pair}}?",
+    "whoReceives": "Who receives?"
+  },
+  "menu": {
+    "title": "Match menu",
+    "export": "Export match (JSON)",
+    "correctSides": "Correct sides (swap ends)",
+    "end": "End match…",
+    "matches": "Back to matches"
+  },
+  "end": {
+    "title": "End match",
+    "description": "Ends the match now and keeps the score as it stands.",
+    "reason": "Reason",
+    "winner": "Winner",
+    "chooseWinner": "Choose the winner",
+    "noWinner": "No winner",
+    "confirm": "End match"
+  },
+  "endReason": {
+    "retired": "Retirement",
+    "walkover": "Walkover",
+    "abandoned": "Abandoned",
+    "time_limit": "Time limit"
+  },
+  "summary": {
+    "title": "Match summary",
+    "winner": "Winner: {{name}}",
+    "noWinner": "No winner",
+    "points": "Points won",
+    "totalPoints_one": "{{count}} point played",
+    "totalPoints_other": "{{count}} points played",
+    "duration_one": "{{count}} minute",
+    "duration_other": "{{count}} minutes"
+  },
+  "help": {
+    "title": "Keyboard shortcuts",
+    "description": "For scoring on a laptop or a tablet with a keyboard.",
+    "pointA": "Point for pair A (left button)",
+    "pointB": "Point for pair B (right button)",
+    "undo": "Undo",
+    "redo": "Redo (while the bar shows)",
+    "choose": "Choose the server, or who receives on a decisive point",
+    "changeEnds": "Confirm change of ends",
+    "menu": "Match menu",
+    "help": "This help"
   }
 }

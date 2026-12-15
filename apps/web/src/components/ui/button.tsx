@@ -23,6 +23,10 @@ const buttonVariants = cva(
         sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
+        /** Courtside touch target (≥ 64 px, S2 §5.7). */
+        touch:
+          "min-h-16 rounded-lg px-6 text-lg has-[>svg]:px-5 [&_svg:not([class*='size-'])]:size-6",
+        iconTouch: "size-16 rounded-lg [&_svg:not([class*='size-'])]:size-7",
       },
     },
     defaultVariants: {

@@ -1,0 +1,228 @@
+// The live scoring screen (S2 §2). The score is replayed from the event log on every change.
+import type { MatchEndReason, PlayerRef, Side, Team } from "@padel-coach-mgmt/scoring-engine";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { ArrowLeftIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { MatchMenu } from "@/components/scoring/MatchMenu";
+import { PointButtons } from "@/components/scoring/PointButtons";
+import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
+import { Scoreboard } from "@/components/scoring/Scoreboard";
+import { UndoBar } from "@/components/scoring/UndoBar";
+import { Button } from "@/components/ui/button";
+import { db } from "@/db/db";
+import {
+  chooseServer,
+  correctSides,
+  EngineRejected,
+  endMatch,
+  exportMatch,
+  scorePoint,
+  undo,
+} from "@/db/repo";
+import { latestUndoable, other, pairOf, teamOf } from "@/domain/match";
+import { useMatch } from "@/hooks/useMatch";
+import { useShortcuts } from "@/hooks/useShortcuts";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { downloadJson } from "@/lib/download";
+import { playClick, vibrate } from "@/lib/feedback";
+import { useScoringUi } from "@/stores/scoring";
+import { useSettings } from "@/stores/settings";
+
+export const Route = createFileRoute("/matches/$matchId/")({
+  component: ScoreMatch,
+});
+
+/** Engine rejections can only come from stale UI state (e.g. a double submit); ignore them. */
+async function ignoreRejected(p: Promise<unknown>): Promise<void> {
+  try {
+    await p;
+  } catch (e) {
+    if (!(e instanceof EngineRejected)) throw e;
+  }
+}
+
+function ScoreMatch() {
+  const { t } = useTranslation();
+  const { matchId } = Route.useParams();
+  const view = useMatch(matchId);
+  const ui = useScoringUi();
+  const settings = useSettings();
+  const [receiver, setReceiver] = useState<PlayerRef | null>(null);
+  const [flash, setFlash] = useState<{ team: Team; key: number } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dialog, setDialog] = useState<"end" | "settings" | "help" | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const live = view?.status === "live";
+  useWakeLock(live);
+
+  // Re-render when the Redo bar expires.
+  const redo = ui.redo;
+  const redoUntil = redo && redo.matchId === matchId ? redo.visibleUntil : 0;
+  useEffect(() => {
+    const ms = redoUntil - Date.now();
+    if (ms <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), ms + 10);
+    return () => clearTimeout(timer);
+  }, [redoUntil]);
+
+  const state = view?.replayed.state;
+  const pointCount = state?.pointCount ?? 0;
+  const endsPending =
+    live && !!view?.endsChangedByLastPoint && ui.endsAcknowledgedAt[matchId] !== pointCount;
+  const choiceDue = live && !endsPending ? (state?.serverChoiceDue ?? null) : null;
+  const decisive = live && !!state?.flags.isDecisivePoint && !choiceDue && !endsPending;
+  const receivingTeam = state?.server ? other(teamOf(state.server)) : null;
+  const pointsBlocked = !live || endsPending || choiceDue !== null;
+  const redoVisible =
+    redoUntil > Math.max(now, Date.now() - 1) && (ui.redo?.points.length ?? 0) > 0;
+  const canUndo = !!state && !!latestUndoable(state);
+  const anyDialogOpen = menuOpen || dialog !== null;
+
+  async function onPoint(team: Team) {
+    if (pointsBlocked || !ui.acceptPointTap(Date.now())) return;
+    const detail = decisive && receiver ? { receiver } : undefined;
+    setReceiver(null);
+    ui.clearRedo();
+    await ignoreRejected(scorePoint(db, matchId, team, detail));
+    setFlash((f) => ({ team, key: (f?.key ?? 0) + 1 }));
+    if (settings.sound) playClick();
+    if (settings.vibration) vibrate();
+  }
+
+  async function onUndo() {
+    const undone = await undo(db, matchId);
+    setReceiver(null);
+    if (undone?.type === "PointPlayed") {
+      ui.pushUndone(
+        matchId,
+        { winner: undone.winner, ...(undone.detail ? { detail: undone.detail } : {}) },
+        Date.now(),
+      );
+      setNow(Date.now());
+    }
+  }
+
+  async function onRedo() {
+    if (!redoVisible) return;
+    const point = ui.popUndone(matchId);
+    if (point) await ignoreRejected(scorePoint(db, matchId, point.winner, point.detail));
+  }
+
+  function onChoose(index: 0 | 1) {
+    if (choiceDue) void ignoreRejected(chooseServer(db, matchId, pairOf(choiceDue)[index]));
+    else if (decisive && receivingTeam) {
+      const p = pairOf(receivingTeam)[index];
+      setReceiver((r) => (r === p ? null : p));
+    }
+  }
+
+  const ackEnds = () => ui.acknowledgeEnds(matchId, pointCount);
+
+  useShortcuts(
+    {
+      ArrowLeft: () => void onPoint("A"),
+      ArrowRight: () => void onPoint("B"),
+      KeyZ: () => void onUndo(),
+      Backspace: () => void onUndo(),
+      KeyY: () => void onRedo(),
+      Escape: () => setMenuOpen(true),
+      Enter: () => endsPending && ackEnds(),
+      NumpadEnter: () => endsPending && ackEnds(),
+      Digit1: () => onChoose(0),
+      Numpad1: () => onChoose(0),
+      Digit2: () => onChoose(1),
+      Numpad2: () => onChoose(1),
+      "?": () => setDialog("help"),
+    },
+    !!view && !anyDialogOpen,
+  );
+
+  if (view === undefined || !state) return null;
+  if (view === null) return <p className="p-4">{t("match.notFound")}</p>;
+  if (view.status === "scheduled") {
+    return <Navigate to="/matches/$matchId/start" params={{ matchId }} replace />;
+  }
+  const { names } = view;
+  const pair = (team: Team) => `${names[`${team}1`]} / ${names[`${team}2`]}`;
+
+  async function onExport() {
+    const file = await exportMatch(db, matchId);
+    downloadJson(`padel-match-${matchId.slice(0, 8)}.json`, file);
+  }
+
+  return (
+    <div className="flex h-dvh flex-col" data-testid="scoring" data-events={view.events.length}>
+      <h1 className="sr-only">{t("score.title", { a: pair("A"), b: pair("B") })}</h1>
+      <Scoreboard state={state} names={names} />
+      {decisive && receivingTeam && (
+        <ReceiverPicker
+          team={receivingTeam}
+          names={names}
+          selected={receiver}
+          onSelect={setReceiver}
+        />
+      )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {view.status === "finished" ? (
+          <section className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
+            <h2 className="font-bold text-2xl">{t("score.finished")}</h2>
+            {state.winner && (
+              <p className="text-xl">{t("summary.winner", { name: pair(state.winner) })}</p>
+            )}
+            <Button asChild size="touch">
+              <Link to="/matches/$matchId/summary" params={{ matchId }}>
+                {t("home.summary")}
+              </Link>
+            </Button>
+          </section>
+        ) : (
+          <PointButtons
+            names={names}
+            disabled={pointsBlocked}
+            flash={flash}
+            onPoint={(team) => void onPoint(team)}
+          />
+        )}
+        {endsPending && <ChangeEndsPrompt onConfirm={ackEnds} />}
+        {choiceDue && (
+          <ServerChoicePrompt
+            team={choiceDue}
+            names={names}
+            onChoose={(p) => void ignoreRejected(chooseServer(db, matchId, p))}
+          />
+        )}
+      </div>
+      <UndoBar
+        canUndo={canUndo}
+        redoVisible={redoVisible}
+        onUndo={() => void onUndo()}
+        onRedo={() => void onRedo()}
+        start={
+          <Button asChild variant="ghost" size="iconTouch">
+            <Link to="/" aria-label={t("nav.back")}>
+              <ArrowLeftIcon />
+            </Link>
+          </Button>
+        }
+        end={
+          <MatchMenu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            live={live}
+            names={names}
+            sideA={state.sides?.A ?? null}
+            onExport={() => void onExport()}
+            onCorrectSides={(side: Side) => void ignoreRejected(correctSides(db, matchId, side))}
+            onEnd={(reason: MatchEndReason, winner?: Team) =>
+              void ignoreRejected(endMatch(db, matchId, reason, winner))
+            }
+            dialog={dialog}
+            onDialogChange={setDialog}
+          />
+        }
+      />
+    </div>
+  );
+}

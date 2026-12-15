@@ -79,9 +79,12 @@ ADR-004, made concrete:
    - `ENGINE_REJECTED:<engine code>`;
    - `EVENT_ID_CONFLICT`;
    - `MATCH_NOT_FOUND`;
-   - `INVALID_EVENT`.
+   - `INVALID_EVENT`;
+   - `SEQ_CONFLICT`: the server already has a different event at this device position (added in implementation);
+   - `PRECEDING_EVENT_REJECTED`: an earlier event in the batch was rejected (added in implementation).
 
    Rejected events are never retried automatically.
+8. **Gaps** (added in implementation): a batch whose new events don't continue the device's sequence is refused whole with a retryable `409 OUT_OF_ORDER` and the `expectedClientSeq`; the device resends from there. Nothing is written.
 
 ## 4. Required tests
 From ADR-004's consequences, plus the stateless-API rule:

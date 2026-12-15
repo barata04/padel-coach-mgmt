@@ -1,4 +1,4 @@
-# S1 — Scoring engine (`@padelco/scoring-engine`)
+# S1 — Scoring engine (`@padel-coach-mgmt/scoring-engine`)
 
 > Status: **READY** (2026-12-15). Rules confirmed against the FIP Rules of Padel (2026 edition) and by the owner. Claude Code may implement this slice.
 

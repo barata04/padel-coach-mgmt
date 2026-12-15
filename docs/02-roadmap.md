@@ -6,7 +6,7 @@
 | Slice | Deliverable | Done when | Spec |
 |---|---|---|---|
 | **S0 — Foundations** | Monorepo skeleton, tooling, CI (lint/typecheck/test), empty apps that build | `pnpm install && pnpm check` passes locally and in CI; empty web app and API build as multi-arch images | `specs/S0-foundations.md` |
-| **S1 — Scoring engine** | `@padelco/scoring-engine`: pure TS, all deuce modes, tie-breaks, super tie-break, serve/side rotation, milestones, void/undo | Full test matrix green; ≥ 95% branch coverage; property tests pass | `specs/S1-scoring-engine.md` |
+| **S1 — Scoring engine** | `@padel-coach-mgmt/scoring-engine`: pure TS, all deuce modes, tie-breaks, super tie-break, serve/side rotation, milestones, void/undo | Full test matrix green; ≥ 95% branch coverage; property tests pass | `specs/S1-scoring-engine.md` |
 | **S2 — Scorer UI (offline only)** | Tablet scorer with L1 capture, undo, Dexie event log, PWA install | A real match is scored on the tablet with no backend | _to write_ |
 | **S3 — Persistence & sync** | API + Postgres, players/pairs/matches CRUD, outbox sync, scorer lease, auth | A match scored offline syncs idempotently when back online; takeover works | _to write_ |
 | **S4 — Deploy for real** | OpenTofu Hetzner env, Caddy, release pipeline, WAL-G backups, OTel → Grafana Cloud | Prod reachable over HTTPS; restore test green; traces visible | _to write_ |

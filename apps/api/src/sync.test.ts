@@ -247,13 +247,115 @@ run("sync API against Postgres", () => {
     });
   });
 
+  describe("pull and takeover (S3b)", () => {
+    const get = (path: string, device = "device-2") =>
+      api.request("GET", path, undefined, { device });
+
+    async function pullAll(path: "/api/players" | "/api/matches") {
+      const items: { id: string }[] = [];
+      let cursor: string | null = null;
+      for (;;) {
+        const r = await get(`${path}${cursor ? `?after=${encodeURIComponent(cursor)}` : ""}`);
+        expect(r.status).toBe(200);
+        items.push(...r.body.items);
+        cursor = r.body.cursor;
+        if (!r.body.more) return { items, cursor };
+      }
+    }
+
+    it("lets a second device pull players, matches and events", async () => {
+      const { matchId, body } = await newMatch("device-1");
+      const events = log(4);
+      await push(matchId, events);
+
+      // A pull holds back rows while any older transaction on the server is still open (other
+      // test files run in parallel), so poll the way the client does on its next pass.
+      await expect
+        .poll(async () => (await pullAll("/api/players")).items.map((p) => p.id))
+        .toEqual(expect.arrayContaining([...body.pairA, ...body.pairB]));
+      let matches: Awaited<ReturnType<typeof pullAll>> = { items: [], cursor: null };
+      await expect
+        .poll(async () => {
+          matches = await pullAll("/api/matches");
+          return matches.items.some((m) => m.id === matchId);
+        })
+        .toBe(true);
+      expect(matches.items.find((m) => m.id === matchId)).toMatchObject({
+        pairA: body.pairA,
+        pairB: body.pairB,
+        format: FORMAT,
+        venue: null,
+        deletedAt: null,
+        lease: { deviceId: "device-1", epoch: 1 },
+        lastSeq: 5,
+      });
+
+      const page = await get(`/api/matches/${matchId}/events?afterSeq=2`);
+      expect(page.body.more).toBe(false);
+      expect(page.body.events.map((e: { seq: number }) => e.seq)).toEqual([3, 4, 5]);
+      expect(page.body.events[0].event).toEqual(events[2]?.event);
+      expect((await get(`/api/matches/${id("m")}/events`)).status).toBe(404);
+    });
+
+    it("hands scoring over: the old device's pending events are refused, the new one continues", async () => {
+      const { matchId } = await newMatch("device-1");
+      const events = log(5);
+      await push(matchId, events.slice(0, 3));
+
+      const takeover = await api.request(
+        "POST",
+        `/api/matches/${matchId}/lease/takeover`,
+        undefined,
+        {
+          device: "device-2",
+        },
+      );
+      expect(takeover).toMatchObject({
+        status: 200,
+        body: { lease: { deviceId: "device-2", epoch: 2 } },
+      });
+
+      // The old device learns of it from the lease check (S3 D4), or from its next push.
+      expect((await get(`/api/matches/${matchId}/lease`, "device-1")).body).toEqual({
+        lease: { deviceId: "device-2", epoch: 2 },
+      });
+      expect(await push(matchId, events.slice(3), { device: "device-1" })).toMatchObject({
+        status: 409,
+        body: { code: "LEASE_LOST" },
+      });
+
+      // The new device continues from the server's log with the new epoch.
+      const next = {
+        clientSeq: 4,
+        createdAt: T0,
+        event: { id: id("e"), type: "PointPlayed", winner: "B" },
+      };
+      const r = await push(matchId, [next], { device: "device-2", epoch: 2 });
+      expect(r.body.results).toMatchObject([{ status: "accepted", seq: 4 }]);
+      expect((await stored(matchId)).map((e) => e.event_id)).toEqual([
+        ...events.slice(0, 3).map((e) => e.event.id),
+        next.event.id,
+      ]);
+    });
+
+    it("answers MATCH_NOT_FOUND for the lease and takeover of an unknown match", async () => {
+      expect((await get(`/api/matches/${id("m")}/lease`)).status).toBe(404);
+      const r = await api.request("POST", `/api/matches/${id("m")}/lease/takeover`, undefined);
+      expect(r).toMatchObject({ status: 404, body: { code: "MATCH_NOT_FOUND" } });
+    });
+  });
+
   it("documents every sync route in the OpenAPI document", async () => {
     const doc = (await api.request("GET", "/api/openapi.json")).body as {
       paths: Record<string, object>;
     };
     expect(Object.keys(doc.paths).sort()).toEqual([
+      "/api/matches",
       "/api/matches/{id}",
       "/api/matches/{id}/events",
+      "/api/matches/{id}/lease",
+      "/api/matches/{id}/lease/takeover",
+      "/api/players",
       "/api/players/{id}",
     ]);
   });

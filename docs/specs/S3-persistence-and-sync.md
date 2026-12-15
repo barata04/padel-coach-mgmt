@@ -1,11 +1,12 @@
 # S3 — Persistence & sync
 
-> Status: **DRAFT** (2026-12-15). Decisions D1–D11 in §5 are open owner questions. Claude Code must not implement this slice until they are decided and this status is READY.
+> Status: **READY** (2026-12-15). The owner decided D1–D11 (§5), all as recommended. D1 splits the slice: **S3a** is implemented first, then **S3b**. D3 is recorded as ADR-024. Claude Code may implement S3a.
 
 ## 1. Goal
 A match scored offline on one device reaches the server **exactly once, in order**, when the device is back online. A second device can explicitly **take over** scoring. Everything sits behind the owner's login.
 
 Already settled by Accepted ADRs, and not reopened here:
+- ADR-024: the device that creates a match holds its scorer lease (S3 D3).
 - ADR-004: outbox, idempotent batch POST, scorer lease and takeover.
 - ADR-006: Postgres, Drizzle 0.45.x, repository layer, generated migrations.
 - ADR-007: NOTIFY as a signal only; SSE itself comes later.
@@ -95,10 +96,14 @@ From ADR-004's consequences, plus the stateless-API rule:
   - score offline, go online, and the match syncs;
   - the takeover flow across two browser contexts.
 
-## 5. Open decisions (owner)
-Each has a recommendation and an alternative. The owner decides; nothing is chosen until then.
+## 5. Decisions (owner, 2026-12-15)
+All eleven were decided as recommended. The "Alternative" column records what was not chosen.
 
-| # | Topic | Recommendation | Alternative |
+### Split (D1)
+- **S3a — Server & single-device sync:** auth (D2), the database and migrations, the API, players/pairs/matches (D7, D8), the push half of §3, the sync worker and indicator, the 401 pause, the S2-match upload (D6), and the lease **recorded** at first sync (ADR-024), with the server rejecting other devices (`LEASE_LOST`).
+- **S3b — Takeover & second devices:** the takeover routes and dialog, the old device's notice (D4), the rejected-events review screen (D5), and pulling matches and events onto another device (including soft deletes, D8).
+
+| # | Topic | Decision | Alternative (not chosen) |
 |---|---|---|---|
 | D1 | Slice size | **Split S3.** S3a: auth, DB, API, and one-way sync from a single device. S3b: lease, takeover and pull onto a second device. Each part is smaller and can be demoed. The roadmap gains a row. | One S3, as the roadmap has it |
 | D2 | Login in S3 | **Passkeys only.** Sign-up is closed. The first passkey is registered with a one-time setup token printed in the server log, for an allowlisted owner email. Magic links arrive with S4, together with a production email provider. | Pick an email provider now and ship magic links in S3 |
@@ -113,11 +118,17 @@ Each has a recommendation and an alternative. The owner decides; nothing is chos
 | D11 | New dependencies, where no ADR names the package | `better-auth` and its passkey plugin. **`pg` (node-postgres)** as the driver: mature, has the LISTEN support ADR-007's dedicated connection needs, and works with Drizzle 0.45. Exact versions and licences are listed in the implementation plan. | `postgres` (postgres.js) as the driver |
 
 ## 6. Done when
-A draft, to be finalised once §5 is decided (it splits in two if D1 is accepted):
-1. A match scored offline syncs exactly once after reconnecting, with the server log identical to the device's.
-2. Every test in §4 passes.
-3. A takeover works between two browsers, and the old device's pending events can be reviewed.
-4. The S2 matches already on a device are handled as D6 decides.
-5. `pnpm check` and the e2e suite pass in CI, with a real Postgres.
-6. Migrations are generated with `drizzle-kit generate` and committed. `push` is never used.
+### S3a
+1. A match scored offline on one device syncs exactly once after reconnecting, and the server log is identical to the device's.
+2. The §4 tests for duplicate delivery, out-of-order and retried batches, a crash mid-sync, auth expiry, two API instances, and real-Postgres integration pass.
+3. Events from a device that doesn't hold the lease are rejected with `LEASE_LOST`.
+4. After the first sign-in, the S2 matches already on a device upload once you confirm (D6).
+5. You can register a passkey with the setup token and sign in with it; sign-up is otherwise closed (D2).
+6. `pnpm check` and the e2e suite pass in CI with a real Postgres; migrations are generated and committed (`push` is never used).
 7. `/openapi.json` covers every new route.
+
+### S3b
+1. A takeover works between two browsers; the old device shows "Scoring moved to another device" within 30 s while online (D4).
+2. The old device's pending events are rejected, never merged, and can be exported or discarded from the review screen (D5).
+3. A second device pulls matches, events and soft deletes, and its replayed score matches the first device's.
+4. The §4 test for takeover with pending events, and the two-browser e2e, pass.

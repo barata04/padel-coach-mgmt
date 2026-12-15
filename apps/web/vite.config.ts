@@ -5,7 +5,13 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// The API is served on the app's own origin under /api (ADR-025): Vite proxies it here, Caddy in
+// production. API_ORIGIN overrides where it runs (e2e uses its own port).
+const apiProxy = { "/api": { target: process.env.API_ORIGIN ?? "http://localhost:3000" } };
+
 export default defineConfig({
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -16,6 +22,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "prompt",
+      // Never answer an API request from the service worker (ADR-025).
+      workbox: { navigateFallbackDenylist: [/^\/api\//] },
       includeAssets: ["favicon.svg", "apple-touch-icon-180x180.png"],
       manifest: {
         name: "Padel Coach Mgmt",

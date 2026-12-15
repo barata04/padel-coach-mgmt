@@ -1,0 +1,20 @@
+# Local development database (S3 D10). Start with `pnpm db:up`; never used in production.
+name: padel-coach-mgmt-dev
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    environment:
+      POSTGRES_USER: padel
+      POSTGRES_PASSWORD: padel
+      POSTGRES_DB: padel
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U padel -d padel"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

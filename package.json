@@ -16,7 +16,9 @@
     "test": "turbo run test",
     "e2e": "turbo run e2e",
     "check": "biome check . && turbo run typecheck test",
-    "commitlint": "commitlint"
+    "commitlint": "commitlint",
+    "db:up": "docker compose -f compose.dev.yaml up -d --wait",
+    "db:down": "docker compose -f compose.dev.yaml down"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

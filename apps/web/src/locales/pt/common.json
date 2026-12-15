@@ -192,5 +192,41 @@
     "changeEnds": "Confirmar mudança de campo",
     "menu": "Menu do jogo",
     "help": "Esta ajuda"
+  },
+  "sync": {
+    "synced": "Tudo sincronizado",
+    "pending_one": "{{count}} alteração por sincronizar",
+    "pending_other": "{{count}} alterações por sincronizar",
+    "offlinePending_one": "Sem rede · {{count}} alteração por sincronizar",
+    "offlinePending_other": "Sem rede · {{count}} alterações por sincronizar",
+    "rejected_one": "{{count}} alteração recusada pelo servidor",
+    "rejected_other": "{{count}} alterações recusadas pelo servidor",
+    "signIn": "Entrar para sincronizar",
+    "signInPending_one": "Entrar para sincronizar {{count}} alteração",
+    "signInPending_other": "Entrar para sincronizar {{count}} alterações",
+    "signInShort": "Entrar"
+  },
+  "auth": {
+    "account": "Conta",
+    "signedInAs": "Sessão iniciada como {{email}}. Os jogos sincronizam com o servidor.",
+    "signedOut": "Sem sessão iniciada. Tudo funciona neste dispositivo; entre para sincronizar.",
+    "signOut": "Terminar sessão",
+    "signInTitle": "Entrar",
+    "signInBody": "Use a chave de acesso guardada neste dispositivo ou no telemóvel.",
+    "signInButton": "Entrar com chave de acesso",
+    "signInFailed": "Não foi possível entrar. Tente outra vez, ou configure primeiro uma chave de acesso.",
+    "setupLink": "Primeira vez? Configure a sua chave de acesso",
+    "setupTitle": "Configurar a chave de acesso",
+    "setupBody": "Introduza o código de configuração único que aparece no registo do servidor. É válido durante uma hora e cria a primeira chave de acesso do proprietário.",
+    "tokenLabel": "Código de configuração",
+    "setupButton": "Criar chave de acesso",
+    "setupFailed": "Esse código não é válido ou expirou. Reinicie o servidor para obter outro."
+  },
+  "upload": {
+    "title_one": "Enviar {{count}} jogo deste dispositivo?",
+    "title_other": "Enviar {{count}} jogos deste dispositivo?",
+    "body": "Estes jogos foram registados antes da sincronização existir. Ao enviá-los, ficam na sua conta e nos seus outros dispositivos.",
+    "upload": "Enviar",
+    "notNow": "Agora não"
   }
 }

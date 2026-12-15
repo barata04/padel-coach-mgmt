@@ -3,8 +3,8 @@
 import type * as Engine from "@padel-coach-mgmt/scoring-engine";
 import { z } from "zod";
 
-const Id = z.string().min(1).max(64);
-const IsoDateTime = z.iso.datetime({ offset: true });
+export const Id = z.string().min(1).max(64);
+export const IsoDateTime = z.iso.datetime({ offset: true });
 
 export const Team = z.enum(["A", "B"]);
 export const PlayerRef = z.enum(["A1", "A2", "B1", "B2"]);
@@ -88,23 +88,29 @@ export const PairPlayers = z.tuple([Id, Id]);
  * A match as stored on the device. Its status and score are never stored: they are derived
  * from its events (ADR-001). A match with no events is scheduled and may still be edited.
  */
-export const MatchRecord = z
-  .object({
-    id: Id,
-    format: MatchFormat,
-    pairA: PairPlayers,
-    pairB: PairPlayers,
-    context: z.enum(["friendly", "league", "tournament"]),
-    venue: z.string().trim().max(80).optional(),
-    court: z.string().trim().max(40).optional(),
-    scheduledAt: IsoDateTime.optional(),
-    createdAt: IsoDateTime,
-    updatedAt: IsoDateTime,
-  })
-  .refine((m) => new Set([...m.pairA, ...m.pairB]).size === 4, {
-    message: "The four players must be different",
-    path: ["pairB"],
-  });
+export const MatchFields = z.object({
+  id: Id,
+  format: MatchFormat,
+  pairA: PairPlayers,
+  pairB: PairPlayers,
+  context: z.enum(["friendly", "league", "tournament"]),
+  venue: z.string().trim().max(80).optional(),
+  court: z.string().trim().max(40).optional(),
+  scheduledAt: IsoDateTime.optional(),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+
+export const fourDifferentPlayers = <
+  T extends { pairA: readonly string[]; pairB: readonly string[] },
+>(
+  m: T,
+) => new Set([...m.pairA, ...m.pairB]).size === 4;
+
+export const MatchRecord = MatchFields.refine(fourDifferentPlayers, {
+  message: "The four players must be different",
+  path: ["pairB"],
+});
 export type MatchRecord = Omit<z.infer<typeof MatchRecord>, "format"> & {
   readonly format: Engine.MatchFormat;
 };

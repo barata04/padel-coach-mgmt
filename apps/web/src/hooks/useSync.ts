@@ -1,0 +1,87 @@
+// Runs the outbox (ADR-004): at start, when the device comes online or back to the foreground,
+// shortly after each new event, on request, and on a timer while events wait. Never the
+// Background Sync API.
+import { liveQuery } from "dexie";
+import { useEffect } from "react";
+import { db } from "@/db/db";
+import { backoffMs, useSyncStore } from "@/stores/sync";
+import { callApi } from "@/sync/api";
+import { outboxCounts, syncOnce } from "@/sync/worker";
+
+const DEBOUNCE_MS = 1000;
+const PENDING_TIMER_MS = 30_000;
+
+export function useSync() {
+  useEffect(() => {
+    const store = useSyncStore.getState;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    let stopped = false;
+
+    const schedule = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void run(), ms);
+    };
+
+    async function run() {
+      clearTimeout(timer);
+      if (stopped) return;
+      if (!navigator.onLine) {
+        store().setPhase("offline");
+        return; // the `online` event runs it again
+      }
+      store().setPhase("syncing");
+      const outcome = await syncOnce(db, callApi).catch(() => "retry" as const);
+      if (stopped) return;
+      store().setPhase(outcome);
+      if (outcome === "unauthenticated") {
+        store().setAuthRequired(true);
+        return; // signing in asks for a sync
+      }
+      store().setAuthRequired(false);
+      if (outcome === "offline" || outcome === "retry") {
+        failures += 1;
+        schedule(backoffMs(failures));
+        return;
+      }
+      failures = 0;
+      if ((await outboxCounts(db)).pending > 0) schedule(PENDING_TIMER_MS);
+    }
+
+    const soon = () => {
+      if (!store().authRequired) schedule(DEBOUNCE_MS);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void run();
+    };
+    const onOnline = () => {
+      failures = 0;
+      void run();
+    };
+
+    void run();
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    const unsubscribeNudges = useSyncStore.subscribe((s, prev) => {
+      if (s.nudges !== prev.nudges) void run();
+    });
+    let lastPending: number | undefined;
+    const pendingSub = liveQuery(() => db.events.where("sync").equals("pending").count()).subscribe(
+      {
+        next: (pending) => {
+          if (lastPending !== undefined && pending > lastPending) soon();
+          lastPending = pending;
+        },
+      },
+    );
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      unsubscribeNudges();
+      pendingSub.unsubscribe();
+    };
+  }, []);
+}

@@ -3,8 +3,11 @@ export { HealthResponse } from "./health.ts";
 export {
   DeuceMode,
   FinalSet,
+  Id,
+  IsoDateTime,
   MatchEndReason,
   MatchEvent,
+  MatchFields,
   MatchFormat,
   MatchRecord,
   PairPlayers,
@@ -17,3 +20,19 @@ export {
   StoredEvent,
   Team,
 } from "./match.ts";
+export {
+  ApiError,
+  ApiErrorCode,
+  DEVICE_ID_HEADER,
+  EventAck,
+  Lease,
+  MAX_PUSH_BATCH,
+  MatchSaved,
+  MatchUpload,
+  PlayerSaved,
+  PlayerUpload,
+  PushedEvent,
+  PushRequest,
+  PushResponse,
+  SETUP_TOKEN_CONTEXT_PREFIX,
+} from "./sync.ts";

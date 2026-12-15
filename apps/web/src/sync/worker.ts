@@ -1,0 +1,218 @@
+// The outbox sync (ADR-004; S3 §3): players, then matches, then each match's pending events in
+// order and in batches. Nothing is ever dropped: an event leaves `pending` only when the server
+// acknowledges or rejects it, and rejected events are kept for review (S3b).
+import {
+  ApiError,
+  EventAck,
+  MAX_PUSH_BATCH,
+  MatchSaved,
+  PlayerSaved,
+} from "@padel-coach-mgmt/contracts";
+import type { AppDB, LocalEvent, LocalMatch, Rejection } from "@/db/db";
+import { deviceId } from "@/db/repo";
+import type { ApiCall } from "./api";
+
+/**
+ * `done`: nothing left that can be sent now. `unauthenticated`: paused until the owner signs in
+ * again (queued events are kept). `offline`: the network failed. `retry`: try again later.
+ */
+export type SyncOutcome = "done" | "unauthenticated" | "offline" | "retry";
+
+class Stop extends Error {
+  constructor(readonly outcome: Exclude<SyncOutcome, "done">) {
+    super(outcome);
+  }
+}
+
+const errorCode = (body: unknown) => {
+  const r = ApiError.safeParse(body);
+  return r.success ? r.data : null;
+};
+
+/** Turns a non-200 answer that no step handles into a pause or a retry. */
+function stopFor(status: number): never {
+  if (status === 401) throw new Stop("unauthenticated");
+  throw new Stop("retry");
+}
+
+async function send(api: ApiCall, ...args: Parameters<ApiCall>) {
+  try {
+    return await api(...args);
+  } catch {
+    throw new Stop("offline");
+  }
+}
+
+async function syncPlayers(db: AppDB, api: ApiCall, device: string) {
+  const dirty = (await db.players.toArray()).filter((p) => p.uploadedVersion !== p.updatedAt);
+  for (const p of dirty) {
+    const res = await send(
+      api,
+      "PUT",
+      `/players/${p.id}`,
+      {
+        displayName: p.displayName,
+        isGuest: p.isGuest,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+        deletedAt: p.deletedAt ?? null,
+      },
+      device,
+    );
+    if (res.status !== 200 || !PlayerSaved.safeParse(res.body).success) stopFor(res.status);
+    // Only if nobody edited the player meanwhile.
+    await db.players
+      .where("id")
+      .equals(p.id)
+      .and((x) => x.updatedAt === p.updatedAt)
+      .modify({ uploadedVersion: p.updatedAt });
+  }
+}
+
+/** Marks every pending event of a match rejected, e.g. when its lease is lost (ADR-004). */
+async function rejectPending(db: AppDB, matchId: string, rejection: Rejection) {
+  await db.events
+    .where("matchId")
+    .equals(matchId)
+    .and((e) => e.sync === "pending")
+    .modify({ sync: "rejected", rejection });
+}
+
+async function syncMatch(db: AppDB, api: ApiCall, device: string, m: LocalMatch) {
+  const res = await send(
+    api,
+    "PUT",
+    `/matches/${m.id}`,
+    {
+      format: m.format,
+      pairA: m.pairA,
+      pairB: m.pairB,
+      context: m.context,
+      venue: m.venue,
+      court: m.court,
+      scheduledAt: m.scheduledAt,
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt,
+      deletedAt: m.deletedAt ?? null,
+    },
+    device,
+  );
+  if (res.status === 409 && errorCode(res.body)?.code === "LEASE_LOST") {
+    await db.matches.update(m.id, { leaseLost: true });
+    await rejectPending(db, m.id, {
+      code: "LEASE_LOST",
+      message: "Another device scores this match",
+    });
+    return;
+  }
+  const saved = MatchSaved.safeParse(res.body);
+  if (res.status !== 200 || !saved.success) stopFor(res.status);
+  const lease = saved.data.lease;
+  await db.transaction("rw", db.matches, async () => {
+    const now = await db.matches.get(m.id);
+    if (!now) return;
+    // Mark it uploaded only if nobody edited the match meanwhile.
+    await db.matches.update(m.id, {
+      leaseEpoch: lease.epoch,
+      ...(now.updatedAt === m.updatedAt ? { uploadedVersion: m.updatedAt } : {}),
+    });
+  });
+}
+
+async function pushEvents(db: AppDB, api: ApiCall, device: string, m: LocalMatch) {
+  for (;;) {
+    const all = await db.events.where("matchId").equals(m.id).sortBy("seq");
+    // A rejected event blocks the rest of its match until it's reviewed (S3b).
+    if (all.some((e) => e.sync === "rejected")) return;
+    const batch = all.filter((e) => e.sync === "pending").slice(0, MAX_PUSH_BATCH);
+    if (batch.length === 0) return;
+
+    const res = await send(
+      api,
+      "POST",
+      `/matches/${m.id}/events`,
+      {
+        leaseEpoch: m.leaseEpoch,
+        events: batch.map((e) => ({ clientSeq: e.seq, createdAt: e.createdAt, event: e.event })),
+      },
+      device,
+    );
+    const err = errorCode(res.body);
+    if (res.status === 409 && (err?.code === "LEASE_LOST" || err?.code === "STALE_EPOCH")) {
+      await db.matches.update(m.id, { leaseLost: true });
+      await rejectPending(db, m.id, { code: err.code, message: err.message });
+      return;
+    }
+    if (res.status === 409 && err?.code === "OUT_OF_ORDER" && err.expectedClientSeq) {
+      // The server is missing events this device thought were synced: send them again.
+      const from = err.expectedClientSeq;
+      await db.events
+        .where("matchId")
+        .equals(m.id)
+        .and((e) => e.seq >= from && e.sync === "synced")
+        .modify({ sync: "pending" });
+      throw new Stop("retry");
+    }
+    if (res.status === 404 && err?.code === "MATCH_NOT_FOUND") {
+      // The server lost the match (e.g. a restore): upload it again on the next run.
+      await db.matches.update(m.id, { uploadedVersion: undefined });
+      throw new Stop("retry");
+    }
+    if (res.status !== 200) stopFor(res.status);
+
+    const acks = EventAck.array().safeParse((res.body as { results?: unknown })?.results);
+    if (!acks.success) throw new Stop("retry");
+    const byId = new Map(acks.data.map((a) => [a.eventId, a]));
+    await db.transaction("rw", db.events, async () => {
+      for (const e of batch) {
+        const ack = byId.get(e.event.id);
+        if (!ack) continue;
+        const update: Partial<LocalEvent> =
+          ack.status === "accepted"
+            ? { sync: "synced", serverSeq: ack.seq }
+            : { sync: "rejected", rejection: { code: ack.code, message: ack.message } };
+        await db.events.update([e.matchId, e.seq], update);
+      }
+    });
+    if (acks.data.some((a) => a.status === "rejected")) return;
+  }
+}
+
+let running: Promise<SyncOutcome> | null = null;
+
+/** One pass of the outbox. Concurrent calls share the pass in flight. */
+export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
+  running ??= (async () => {
+    try {
+      const device = await deviceId(db);
+      await syncPlayers(db, api, device);
+      const matches = (await db.matches.toArray()).filter((m) => !m.localOnly && !m.leaseLost);
+      for (const m of matches) {
+        if (m.uploadedVersion !== m.updatedAt || m.leaseEpoch === undefined) {
+          await syncMatch(db, api, device, m);
+        }
+      }
+      for (const m of await db.matches.toArray()) {
+        if (m.localOnly || m.leaseLost || m.leaseEpoch === undefined || !m.uploadedVersion)
+          continue;
+        await pushEvents(db, api, device, m);
+      }
+      return "done";
+    } catch (e) {
+      if (e instanceof Stop) return e.outcome;
+      throw e;
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+/** Counts for the "N points not synced" indicator (ADR-004). */
+export async function outboxCounts(db: AppDB) {
+  const [pending, rejected] = await Promise.all([
+    db.events.where("sync").equals("pending").count(),
+    db.events.where("sync").equals("rejected").count(),
+  ]);
+  return { pending, rejected };
+}

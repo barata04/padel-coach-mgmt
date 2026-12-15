@@ -192,5 +192,41 @@
     "changeEnds": "Confirm change of ends",
     "menu": "Match menu",
     "help": "This help"
+  },
+  "sync": {
+    "synced": "All synced",
+    "pending_one": "{{count}} change not synced",
+    "pending_other": "{{count}} changes not synced",
+    "offlinePending_one": "Offline · {{count}} change not synced",
+    "offlinePending_other": "Offline · {{count}} changes not synced",
+    "rejected_one": "{{count}} change refused by the server",
+    "rejected_other": "{{count}} changes refused by the server",
+    "signIn": "Sign in to sync",
+    "signInPending_one": "Sign in to sync {{count}} change",
+    "signInPending_other": "Sign in to sync {{count}} changes",
+    "signInShort": "Sign in"
+  },
+  "auth": {
+    "account": "Account",
+    "signedInAs": "Signed in as {{email}}. Matches sync to the server.",
+    "signedOut": "Not signed in. Everything works on this device; sign in to sync.",
+    "signOut": "Sign out",
+    "signInTitle": "Sign in",
+    "signInBody": "Use the passkey saved on this device or your phone.",
+    "signInButton": "Sign in with a passkey",
+    "signInFailed": "Sign-in didn't complete. Try again, or set up a passkey first.",
+    "setupLink": "First time here? Set up your passkey",
+    "setupTitle": "Set up your passkey",
+    "setupBody": "Enter the one-time setup token from the server log. It's valid for one hour and creates the owner's first passkey.",
+    "tokenLabel": "Setup token",
+    "setupButton": "Create passkey",
+    "setupFailed": "That token isn't valid, or has expired. Restart the server for a new one."
+  },
+  "upload": {
+    "title_one": "Upload {{count}} match from this device?",
+    "title_other": "Upload {{count}} matches from this device?",
+    "body": "These were scored before sync existed. Uploading keeps them in your account and on your other devices.",
+    "upload": "Upload",
+    "notNow": "Not now"
   }
 }

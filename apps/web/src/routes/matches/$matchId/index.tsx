@@ -9,6 +9,7 @@ import { PointButtons } from "@/components/scoring/PointButtons";
 import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
 import { Scoreboard } from "@/components/scoring/Scoreboard";
 import { UndoBar } from "@/components/scoring/UndoBar";
+import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
 import {
@@ -207,20 +208,23 @@ function ScoreMatch() {
           </Button>
         }
         end={
-          <MatchMenu
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            live={live}
-            names={names}
-            sideA={state.sides?.A ?? null}
-            onExport={() => void onExport()}
-            onCorrectSides={(side: Side) => void ignoreRejected(correctSides(db, matchId, side))}
-            onEnd={(reason: MatchEndReason, winner?: Team) =>
-              void ignoreRejected(endMatch(db, matchId, reason, winner))
-            }
-            dialog={dialog}
-            onDialogChange={setDialog}
-          />
+          <>
+            <SyncStatus compact />
+            <MatchMenu
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              live={live}
+              names={names}
+              sideA={state.sides?.A ?? null}
+              onExport={() => void onExport()}
+              onCorrectSides={(side: Side) => void ignoreRejected(correctSides(db, matchId, side))}
+              onEnd={(reason: MatchEndReason, winner?: Team) =>
+                void ignoreRejected(endMatch(db, matchId, reason, winner))
+              }
+              dialog={dialog}
+              onDialogChange={setDialog}
+            />
+          </>
         }
       />
     </div>

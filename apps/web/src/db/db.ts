@@ -8,11 +8,45 @@ export interface MetaRow {
   value: string;
 }
 
+/** Outbox state of an event (ADR-004). Rejected events are never retried automatically. */
+export type SyncStatus = "pending" | "synced" | "rejected";
+
+export interface Rejection {
+  readonly code: string;
+  readonly message: string;
+}
+
+export type LocalEvent = StoredEvent & {
+  readonly sync: SyncStatus;
+  /** The server's position for this event, once acknowledged. */
+  readonly serverSeq?: number;
+  readonly rejection?: Rejection;
+};
+
+export type LocalPlayer = Player & {
+  readonly updatedAt: string;
+  readonly deletedAt?: string;
+  /** The `updatedAt` the server last acknowledged; differs from `updatedAt` while unsynced. */
+  readonly uploadedVersion?: string;
+};
+
+export type LocalMatch = MatchRecord & {
+  /** Soft delete (S3 D8): hidden here, and uploaded so other devices hide it too. */
+  readonly deletedAt?: string;
+  /** Scored before sync existed (S2): uploaded only once the owner agrees (S3 D6). */
+  readonly localOnly?: boolean;
+  readonly uploadedVersion?: string;
+  /** This device's scorer lease (ADR-024), once the server has the match. */
+  readonly leaseEpoch?: number;
+  /** Another device holds the lease: nothing more is pushed for this match. */
+  readonly leaseLost?: boolean;
+};
+
 export class AppDB extends Dexie {
-  players!: EntityTable<Player, "id">;
-  matches!: EntityTable<MatchRecord, "id">;
+  players!: EntityTable<LocalPlayer, "id">;
+  matches!: EntityTable<LocalMatch, "id">;
   /** Append-only. Primary key `[matchId+seq]`; event ids are unique across matches. */
-  events!: Table<StoredEvent, [string, number]>;
+  events!: Table<LocalEvent, [string, number]>;
   meta!: EntityTable<MetaRow, "key">;
 
   constructor(name = "padel-coach-mgmt") {
@@ -23,6 +57,30 @@ export class AppDB extends Dexie {
       events: "[matchId+seq], matchId, &event.id",
       meta: "key",
     });
+    // S3a: the outbox. Everything recorded before it is pending, and S2 matches wait for the
+    // owner's OK before they leave the device (S3 D6).
+    this.version(2)
+      .stores({ events: "[matchId+seq], matchId, &event.id, sync" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("events")
+          .toCollection()
+          .modify((e: { sync?: SyncStatus }) => {
+            e.sync = "pending";
+          });
+        await tx
+          .table("players")
+          .toCollection()
+          .modify((p: { createdAt: string; updatedAt?: string }) => {
+            p.updatedAt = p.createdAt;
+          });
+        await tx
+          .table("matches")
+          .toCollection()
+          .modify((m: { localOnly?: boolean }) => {
+            m.localOnly = true;
+          });
+      });
   }
 }
 

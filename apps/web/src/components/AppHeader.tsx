@@ -3,6 +3,7 @@ import { ArrowLeftIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
 
 export function AppHeader({
@@ -28,6 +29,7 @@ export function AppHeader({
       )}
       <h1 className="min-w-0 flex-1 truncate font-bold text-xl">{title}</h1>
       {actions}
+      <SyncStatus />
       <Button
         variant="ghost"
         size="iconTouch"

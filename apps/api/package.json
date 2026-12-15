@@ -5,24 +5,29 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsdown",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e:server": "tsx src/e2e-server.ts"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.30",
     "@hono/node-server": "2.1.12",
     "@hono/zod-openapi": "1.6.4",
     "@padel-coach-mgmt/contracts": "workspace:*",
     "@padel-coach-mgmt/db": "workspace:*",
     "@padel-coach-mgmt/scoring-engine": "workspace:*",
+    "better-auth": "1.7.30",
     "hono": "5.0.3",
+    "pg": "8.23.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@padel-coach-mgmt/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
     "tsdown": "0.23.10",
     "tsx": "4.23.16",
     "typescript": "catalog:",

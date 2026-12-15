@@ -29,9 +29,9 @@ test("create, edit, start (first server required), then the match is locked", as
   await expect(card.getByRole("link", { name: "Continue scoring" })).toBeVisible();
   const url = await card.getByRole("link", { name: "Continue scoring" }).getAttribute("href");
   await page.goto(`${url}/edit`);
-  await expect(page.getByRole("status")).toHaveText(
-    "This match has started, so its details can't be changed.",
-  );
+  await expect(
+    page.getByRole("status").and(page.locator(":not([data-testid=sync-status])")),
+  ).toHaveText("This match has started, so its details can't be changed.");
 });
 
 test("the form rejects the same player twice", async ({ page }) => {

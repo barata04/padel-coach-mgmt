@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayersRouteImport } from './routes/players'
+import { Route as SetupRouteImport } from './routes/setup'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as MatchesNewRouteImport } from './routes/matches/new'
 import { Route as MatchesMatchIdIndexRouteImport } from './routes/matches/$matchId/index'
 import { Route as MatchesMatchIdEditRouteImport } from './routes/matches/$matchId/edit'
@@ -25,6 +27,16 @@ const IndexRoute = IndexRouteImport.update({
 const PlayersRoute = PlayersRouteImport.update({
   id: '/players',
   path: '/players',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MatchesNewRoute = MatchesNewRouteImport.update({
@@ -56,6 +68,8 @@ const MatchesMatchIdSummaryRoute = MatchesMatchIdSummaryRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/players': typeof PlayersRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
@@ -65,6 +79,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/players': typeof PlayersRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
@@ -75,6 +91,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/players': typeof PlayersRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
@@ -86,6 +104,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/players'
+    | '/setup'
+    | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/start'
@@ -95,6 +115,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/players'
+    | '/setup'
+    | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/start'
@@ -104,6 +126,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/players'
+    | '/setup'
+    | '/sign-in'
     | '/matches/new'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/start'
@@ -114,6 +138,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayersRoute: typeof PlayersRoute
+  SetupRoute: typeof SetupRoute
+  SignInRoute: typeof SignInRoute
   MatchesNewRoute: typeof MatchesNewRoute
   MatchesMatchIdEditRoute: typeof MatchesMatchIdEditRoute
   MatchesMatchIdStartRoute: typeof MatchesMatchIdStartRoute
@@ -135,6 +161,20 @@ declare module '@tanstack/react-router' {
       path: '/players'
       fullPath: '/players'
       preLoaderRoute: typeof PlayersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matches/new': {
@@ -178,6 +218,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayersRoute: PlayersRoute,
+  SetupRoute: SetupRoute,
+  SignInRoute: SignInRoute,
   MatchesNewRoute: MatchesNewRoute,
   MatchesMatchIdEditRoute: MatchesMatchIdEditRoute,
   MatchesMatchIdStartRoute: MatchesMatchIdStartRoute,

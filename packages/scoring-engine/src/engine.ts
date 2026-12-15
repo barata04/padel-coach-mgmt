@@ -89,8 +89,9 @@ export function initialState(format: MatchFormat): MatchState {
     serveOrder: null,
     sides: null,
     flags: NO_FLAGS,
+    serverChoiceDue: null,
     pointCount: 0,
-    engine: { serverIndex: 0, log: [], seen: {}, voided: [] },
+    engine: { serverIndex: 0, log: [], seen: {}, voided: [], serverChosenAt: -1 },
   };
 }
 
@@ -455,6 +456,9 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
       return ok(ended, milestones);
     }
 
+    case "ServerChosen":
+      throw new Error("not implemented");
+
     case "PointVoided":
       return voidPoint(s, e, ledger);
   }
@@ -528,6 +532,7 @@ function run(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayO
     log,
     seen: Object.fromEntries(seen),
     voided,
+    serverChosenAt: state.engine.serverChosenAt,
   };
   return { ok: true, state: { ...state, engine }, milestones, points };
 }

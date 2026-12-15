@@ -28,7 +28,11 @@ export type Client = (
   path: string,
   body?: unknown,
   opts?: { device?: string | null; headers?: Headers },
-) => Promise<{ status: number; body: any }>;
+) => Promise<{
+  status: number;
+  // biome-ignore lint/suspicious/noExplicitAny: test assertions read response bodies freely
+  body: any;
+}>;
 
 export interface TestApi {
   readonly t: TestDatabase;

@@ -247,6 +247,31 @@ run("sync API against Postgres", () => {
     });
   });
 
+  it("stores a player's profile and pulls it on another device; refuses a bad level (S3c D2)", async () => {
+    const pid = id("p");
+    const body = {
+      displayName: "Bea",
+      isGuest: false,
+      createdAt: T0,
+      updatedAt: T0,
+      fullName: "Bea Santos",
+      level: 4.5,
+      preferredSide: "drive",
+      dominantHand: "right",
+      club: null,
+    };
+    expect((await api.request("PUT", `/api/players/${pid}`, body)).status).toBe(200);
+    await expect
+      .poll(async () => {
+        const r = await api.request("GET", "/api/players", undefined, { device: "device-2" });
+        return r.body.items.find((x: { id: string }) => x.id === pid);
+      })
+      .toMatchObject({ fullName: "Bea Santos", level: 4.5, preferredSide: "drive", club: null });
+
+    const bad = await api.request("PUT", `/api/players/${id("p")}`, { ...body, level: 4.3 });
+    expect(bad).toMatchObject({ status: 400, body: { code: "INVALID_REQUEST" } });
+  });
+
   describe("pull and takeover (S3b)", () => {
     const get = (path: string, device = "device-2") =>
       api.request("GET", path, undefined, { device });

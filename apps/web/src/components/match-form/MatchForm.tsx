@@ -38,7 +38,7 @@ const FormSchema = z
     b1: z.string().min(1, "required"),
     b2: z.string().min(1, "required"),
     context: z.enum(["friendly", "league", "tournament"]),
-    captureLevel: z.enum(["L1", "L2"]),
+    captureLevel: z.enum(["L1", "L2", "L3"]),
     venue: z.string().max(80),
     court: z.string().max(40),
     scheduledAt: z.string(),
@@ -86,7 +86,7 @@ function toInput(v: FormValues): MatchInput {
     pairA: [v.a1, v.a2],
     pairB: [v.b1, v.b2],
     context: v.context,
-    ...(v.captureLevel === "L2" ? { captureLevel: "L2" as const } : {}),
+    ...(v.captureLevel !== "L1" ? { captureLevel: v.captureLevel } : {}),
     ...(v.venue.trim() ? { venue: v.venue.trim() } : {}),
     ...(v.court.trim() ? { court: v.court.trim() } : {}),
     ...(v.scheduledAt ? { scheduledAt: new Date(v.scheduledAt).toISOString() } : {}),
@@ -150,7 +150,7 @@ export function MatchForm({
     initial?.venue ||
     initial?.court ||
     initial?.scheduledAt ||
-    initial?.captureLevel === "L2"
+    (initial?.captureLevel ?? "L1") !== "L1"
   );
 
   function onPresetChange(value: FormValues["preset"]) {
@@ -424,6 +424,7 @@ export function MatchForm({
               <SelectField id={field("level")} label={t("l2.level")} reg={register("captureLevel")}>
                 <option value="L1">{t("l2.levelL1")}</option>
                 <option value="L2">{t("l2.levelL2")}</option>
+                <option value="L3">{t("l2.levelL3")}</option>
               </SelectField>
               <p className="text-muted-foreground text-xs">{t("l2.levelHint")}</p>
             </div>

@@ -134,7 +134,7 @@ function fromServer(m: PulledMatch): LocalMatch {
     ...(m.venue ? { venue: m.venue } : {}),
     ...(m.court ? { court: m.court } : {}),
     ...(m.scheduledAt ? { scheduledAt: m.scheduledAt } : {}),
-    ...(m.captureLevel === "L2" ? { captureLevel: "L2" as const } : {}),
+    ...(m.captureLevel && m.captureLevel !== "L1" ? { captureLevel: m.captureLevel } : {}),
     ...(m.tournamentId && m.fixtureId
       ? { tournamentId: m.tournamentId, fixtureId: m.fixtureId }
       : {}),

@@ -1,25 +1,13 @@
 // The live scoring screen (S2 §2). The score is replayed from the event log on every change.
-import type {
-  MatchEndReason,
-  PlayerRef,
-  PointOutcomeKind,
-  Side,
-  Team,
-} from "@padel-coach-mgmt/scoring-engine";
+import type { MatchEndReason, PlayerRef, Side, Team } from "@padel-coach-mgmt/scoring-engine";
 import { createFileRoute, Link, Navigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  isServeOutcome,
-  L2Strip,
-  OUTCOME_KEYS,
-  outcomesFor,
-  pairForOutcome,
-  type TagTarget,
-} from "@/components/scoring/L2Strip";
+import { L2Strip } from "@/components/scoring/L2Strip";
 import { type DialogName, MatchMenu } from "@/components/scoring/MatchMenu";
 import { PointButtons } from "@/components/scoring/PointButtons";
+import { PositionsDialog } from "@/components/scoring/PositionsDialog";
 import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
 import { Scoreboard } from "@/components/scoring/Scoreboard";
 import { SetSummaryCard } from "@/components/scoring/SetSummaryCard";
@@ -38,6 +26,7 @@ import {
   MatchReadOnly,
   scorePoint,
   setCaptureLevel,
+  setPositions,
   undo,
 } from "@/db/repo";
 import { FixtureLocked } from "@/db/tournaments";
@@ -46,6 +35,7 @@ import { reportOf } from "@/domain/report";
 import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { useMatch } from "@/hooks/useMatch";
 import { useShortcuts } from "@/hooks/useShortcuts";
+import { useTagFlow } from "@/hooks/useTagFlow";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { downloadJson } from "@/lib/download";
 import { playClick, vibrate } from "@/lib/feedback";
@@ -76,13 +66,17 @@ function ScoreMatch() {
   const ui = useScoringUi();
   const settings = useSettings();
   const [receiver, setReceiver] = useState<PlayerRef | null>(null);
-  /** The point the L2 strip tags (S6 D4); the next point closes it. */
-  const [tag, setTag] = useState<TagTarget | null>(null);
+  /** The point the L2 strip tags (S6 D4, S9 D5); the next point closes it. */
+  const tagFlow = useTagFlow(
+    (t, l3) => void ignoreRejected(annotatePoint(db, matchId, t.eventId, t.outcome, t.player, l3)),
+  );
+  const tag = tagFlow.tag;
   /** The set whose summary card is showing (S6 D5). */
   const [setCard, setSetCard] = useState<number | null>(null);
   const closeCard = useCallback(() => setSetCard(null), []);
   const [flash, setFlash] = useState<{ team: Team; key: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [positionsOpen, setPositionsOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [now, setNow] = useState(() => Date.now());
   /** Undo refused: the next round of the tournament already depends on this result (S8 §3). */
@@ -118,7 +112,14 @@ function ScoreMatch() {
   const redoVisible =
     redoUntil > Math.max(now, Date.now() - 1) && (ui.redo?.points.length ?? 0) > 0;
   const canUndo = !readOnly && !!state && !!latestUndoable(state);
-  const anyDialogOpen = menuOpen || dialog !== null;
+  const anyDialogOpen = menuOpen || dialog !== null || positionsOpen;
+  // Positions change only before a set's first point (S9 D2).
+  const lastSet = state?.sets.at(-1);
+  const atSetStart =
+    live &&
+    !!state &&
+    (lastSet?.games.A ?? 0) + (lastSet?.games.B ?? 0) + state.game.pointsA + state.game.pointsB ===
+      0;
 
   const captureLevel = view?.match.captureLevel ?? "L1";
   const cardSummary = useMemo(
@@ -132,7 +133,7 @@ function ScoreMatch() {
     const detail = decisive && receiver ? { receiver } : undefined;
     const server = state?.server ?? null;
     setReceiver(null);
-    setTag(null); // the next point skips the strip (S6 D4)
+    tagFlow.skip(); // the next point closes the strip, keeping what was chosen (S6 D4)
     setSetCard(null);
     ui.clearRedo();
     const appended = await scorePoint(db, matchId, team, detail).catch((e: unknown) => {
@@ -142,8 +143,13 @@ function ScoreMatch() {
     if (appended) {
       const setWon = appended.milestones.find((m) => m.type === "SetWon");
       if (setWon?.type === "SetWon") setSetCard(setWon.setIndex);
-      if (captureLevel === "L2" && server) {
-        setTag({ eventId: appended.event.id, winner: team, server });
+      if (captureLevel !== "L1" && server) {
+        tagFlow.open({
+          eventId: appended.event.id,
+          winner: team,
+          server,
+          ...(captureLevel === "L3" ? { l3: true } : {}),
+        });
       }
     }
     setFlash((f) => ({ team, key: (f?.key ?? 0) + 1 }));
@@ -151,27 +157,9 @@ function ScoreMatch() {
     if (settings.vibration) vibrate();
   }
 
-  function onOutcome(outcome: PointOutcomeKind) {
-    if (!tag || !outcomesFor(tag).includes(outcome)) return;
-    if (isServeOutcome(outcome)) {
-      setTag(null);
-      void ignoreRejected(annotatePoint(db, matchId, tag.eventId, outcome));
-    } else setTag({ ...tag, outcome });
-  }
-
-  function onTagPlayer(player: PlayerRef) {
-    if (!tag?.outcome) return;
-    setTag(null);
-    void ignoreRejected(annotatePoint(db, matchId, tag.eventId, tag.outcome, player));
-  }
-
-  const tagPlayerAt = (i: 0 | 1) => {
-    if (tag?.outcome) onTagPlayer(pairOf(pairForOutcome(tag, tag.outcome))[i]);
-  };
-
   async function onUndo() {
     if (!canUndo) return;
-    setTag(null);
+    tagFlow.clear();
     const undone = await undo(db, matchId).catch((e: unknown) => {
       if (e instanceof MatchReadOnly) return undefined;
       if (e instanceof FixtureLocked) {
@@ -222,16 +210,8 @@ function ScoreMatch() {
       Digit2: () => onChoose(1),
       Numpad2: () => onChoose(1),
       "?": () => setDialog("help"),
-      // L2 (S6 D11): only while the strip is open.
-      ...(tag
-        ? {
-            ...Object.fromEntries(
-              Object.entries(OUTCOME_KEYS).map(([key, o]) => [key, () => onOutcome(o)]),
-            ),
-            KeyJ: () => tagPlayerAt(0),
-            KeyK: () => tagPlayerAt(1),
-          }
-        : {}),
+      // L2 and L3 (S6 D11, S9 D5): only while the strip is open.
+      ...tagFlow.shortcuts,
     },
     !!view && !anyDialogOpen,
   );
@@ -265,16 +245,17 @@ function ScoreMatch() {
         />
         {cardSummary && <SetSummaryCard summary={cardSummary} names={names} onClose={closeCard} />}
       </div>
+      <PositionsDialog
+        open={positionsOpen}
+        onOpenChange={setPositionsOpen}
+        names={names}
+        positions={state.positions}
+        onSave={(team, drive, reves) =>
+          void ignoreRejected(setPositions(db, matchId, team, drive, reves))
+        }
+      />
       <div className="flex min-h-0 flex-1 flex-col rounded-t-3xl bg-background pt-1 dark:bg-card">
-        {tag && live && !readOnly && (
-          <L2Strip
-            target={tag}
-            names={names}
-            onOutcome={onOutcome}
-            onPlayer={onTagPlayer}
-            onClose={() => setTag(null)}
-          />
-        )}
+        {tag && live && !readOnly && <L2Strip target={tag} names={names} {...tagFlow.strip} />}
         {decisive && receivingTeam && (
           <ReceiverPicker
             team={receivingTeam}
@@ -358,10 +339,11 @@ function ScoreMatch() {
               sideA={state.sides?.A ?? null}
               captureLevel={captureLevel}
               onCaptureLevel={(level) => {
-                if (level === "L1") setTag(null);
+                if (level === "L1") tagFlow.skip();
                 void setCaptureLevel(db, matchId, level);
               }}
               onExport={() => void onExport()}
+              onPositions={atSetStart ? () => setPositionsOpen(true) : undefined}
               onCorrectSides={(side: Side) => void ignoreRejected(correctSides(db, matchId, side))}
               onEnd={(reason: MatchEndReason, winner?: Team) =>
                 void ignoreRejected(endMatch(db, matchId, reason, winner))

@@ -1,3 +1,4 @@
+import type { CaptureLevel } from "@padel-coach-mgmt/contracts";
 import type { MatchEndReason, PlayerRef, Side, Team } from "@padel-coach-mgmt/scoring-engine";
 import { Link } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
@@ -35,6 +36,7 @@ export function MatchMenu({
   captureLevel,
   onCaptureLevel,
   onExport,
+  onPositions,
   onCorrectSides,
   onEnd,
   dialog,
@@ -46,9 +48,11 @@ export function MatchMenu({
   live: boolean;
   names: Record<PlayerRef, string>;
   sideA: Side | null;
-  captureLevel: "L1" | "L2";
-  onCaptureLevel: (level: "L1" | "L2") => void;
+  captureLevel: CaptureLevel;
+  onCaptureLevel: (level: CaptureLevel) => void;
   onExport: () => void;
+  /** Change who plays drive and revés; only at a set's start (S9 D2). */
+  onPositions?: (() => void) | undefined;
   onCorrectSides: (sideA: Side) => void;
   onEnd: (reason: MatchEndReason, winner?: Team) => void;
   dialog: DialogName;
@@ -79,10 +83,16 @@ export function MatchMenu({
               {t("menu.correctSides")}
             </DropdownMenuItem>
           )}
-          {live && (
-            <DropdownMenuItem onSelect={() => onCaptureLevel(captureLevel === "L2" ? "L1" : "L2")}>
-              {t(captureLevel === "L2" ? "l2.switchToL1" : "l2.switchToL2")}
-            </DropdownMenuItem>
+          {live &&
+            (["L1", "L2", "L3"] as const)
+              .filter((level) => level !== captureLevel)
+              .map((level) => (
+                <DropdownMenuItem key={level} onSelect={() => onCaptureLevel(level)}>
+                  {t(`l2.switchTo${level}`)}
+                </DropdownMenuItem>
+              ))}
+          {live && onPositions && (
+            <DropdownMenuItem onSelect={onPositions}>{t("positions.menu")}</DropdownMenuItem>
           )}
           {live && (
             <DropdownMenuItem onSelect={() => onDialogChange("end")}>
@@ -189,6 +199,7 @@ const SHORTCUTS = [
   ["Enter", "help.changeEnds"],
   ["W / F / U / A / D", "help.l2Outcome"],
   ["J / K", "help.l2Player"],
+  ["1–7", "help.l3Pick"],
   ["Esc", "help.menu"],
   ["?", "help.help"],
 ] as const;

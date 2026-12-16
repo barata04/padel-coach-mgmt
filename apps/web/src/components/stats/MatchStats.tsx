@@ -18,7 +18,7 @@ const SHOT_KEYS: readonly (keyof Shots)[] = [
   "doubleFaults",
 ];
 
-function Table({
+export function Table({
   caption,
   head,
   rows,

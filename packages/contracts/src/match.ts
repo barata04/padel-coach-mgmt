@@ -27,6 +27,10 @@ export const MatchFormat = z
     tieBreakPoints: z.int().min(1).max(21),
     deuceMode: DeuceMode,
     finalSet: FinalSet,
+    /** A points race for Americano and Mexicano (S8 D11). */
+    race: z
+      .object({ totalPoints: z.int().min(1).max(99), servesPerTurn: z.int().min(1).max(8) })
+      .optional(),
   })
   .refine((f) => f.tieBreakAt === null || f.tieBreakAt <= f.gamesPerSet, {
     message: "tieBreakAt must not exceed gamesPerSet",

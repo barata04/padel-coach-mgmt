@@ -16,7 +16,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 /** Public pages (S5 /live/:shareId): no account, so no sync, storage or upload prompt. */
-const isPublicPath = (path: string) => path.startsWith("/live/");
+const isPublicPath = (path: string) => path.startsWith("/live/") || path.startsWith("/t/");
 
 function Root() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });

@@ -15,6 +15,7 @@ type Row = Record<string, unknown> & { change: number };
 
 export class FakeServer {
   players = new Map<string, Row>();
+  tournaments = new Map<string, Row>();
   matches = new Map<string, Row & { lease: Lease }>();
   private change = 0;
   events = new Map<string, StoredEvent[]>();
@@ -37,13 +38,14 @@ export class FakeServer {
     this.calls.push({ method, path, count: Array.isArray(b.events) ? b.events.length : undefined });
     if (method === "GET") return this.get(parts, new URLSearchParams(query));
 
-    if (parts[0] === "players") {
+    if (parts[0] === "players" || parts[0] === "tournaments") {
+      const table = parts[0] === "players" ? this.players : this.tournaments;
       const id = parts[1] ?? "";
-      const known = this.players.get(id);
+      const known = table.get(id);
       if (known && String(known.updatedAt) >= String(b.updatedAt)) {
         return { status: 200, body: { result: "stale" } };
       }
-      this.players.set(id, { ...b, id, change: ++this.change });
+      table.set(id, { ...b, id, change: ++this.change });
       return { status: 200, body: { result: "applied" } };
     }
     const id = parts[1] ?? "";
@@ -150,6 +152,15 @@ export class FakeServer {
     };
     if (parts[0] === "players" && parts.length === 1) {
       return page(this.players.values(), (p) => ({ ...p, deletedAt: p.deletedAt ?? null }));
+    }
+    if (parts[0] === "tournaments" && parts.length === 1) {
+      return page(this.tournaments.values(), (t) => ({
+        ...t,
+        startsOn: t.startsOn ?? null,
+        endsOn: t.endsOn ?? null,
+        venue: t.venue ?? null,
+        deletedAt: t.deletedAt ?? null,
+      }));
     }
     if (parts[0] === "matches" && parts.length === 1) {
       return page(this.matches.values(), (m) => ({

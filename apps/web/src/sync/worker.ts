@@ -7,6 +7,7 @@ import {
   MAX_PUSH_BATCH,
   MatchSaved,
   PlayerSaved,
+  TournamentSaved,
 } from "@padel-coach-mgmt/contracts";
 import type { AppDB, LocalEvent, LocalMatch, Rejection } from "@/db/db";
 import { deviceId } from "@/db/repo";
@@ -76,6 +77,39 @@ async function syncPlayers(db: AppDB, api: ApiCall, device: string) {
   }
 }
 
+/** Tournaments go up whole, last write wins (S8 D2); before their matches, like players. */
+async function syncTournaments(db: AppDB, api: ApiCall, device: string) {
+  const dirty = (await db.tournaments.toArray()).filter((t) => t.uploadedVersion !== t.updatedAt);
+  for (const t of dirty) {
+    const res = await send(
+      api,
+      "PUT",
+      `/tournaments/${t.id}`,
+      {
+        name: t.name,
+        format: t.format,
+        matchFormat: t.matchFormat,
+        ...(t.startsOn ? { startsOn: t.startsOn } : {}),
+        ...(t.endsOn ? { endsOn: t.endsOn } : {}),
+        ...(t.venue ? { venue: t.venue } : {}),
+        courts: t.courts,
+        status: t.status,
+        draw: t.draw,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        deletedAt: t.deletedAt ?? null,
+      },
+      device,
+    );
+    if (res.status !== 200 || !TournamentSaved.safeParse(res.body).success) stopFor(res.status);
+    await db.tournaments
+      .where("id")
+      .equals(t.id)
+      .and((x) => x.updatedAt === t.updatedAt)
+      .modify({ uploadedVersion: t.updatedAt });
+  }
+}
+
 /** Marks every pending event of a match rejected, e.g. when its lease is lost (ADR-004). */
 async function rejectPending(db: AppDB, matchId: string, rejection: Rejection) {
   await db.events
@@ -99,6 +133,7 @@ async function syncMatch(db: AppDB, api: ApiCall, device: string, m: LocalMatch)
       court: m.court,
       scheduledAt: m.scheduledAt,
       captureLevel: m.captureLevel ?? "L1",
+      ...(m.tournamentId ? { tournamentId: m.tournamentId, fixtureId: m.fixtureId } : {}),
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
       deletedAt: m.deletedAt ?? null,
@@ -206,6 +241,7 @@ export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
     try {
       const device = await deviceId(db);
       await syncPlayers(db, api, device);
+      await syncTournaments(db, api, device);
       const matches = (await db.matches.toArray()).filter((m) => !m.localOnly && !m.leaseLost);
       for (const m of matches) {
         if (m.uploadedVersion !== m.updatedAt || m.leaseEpoch === undefined) {
@@ -240,15 +276,16 @@ export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
  * Matches waiting for the owner's OK (S3 D6) or scored elsewhere are not counted.
  */
 export async function outboxCounts(db: AppDB) {
-  const [events, rejected, players, matches] = await Promise.all([
+  const [events, rejected, players, matches, tournaments] = await Promise.all([
     db.events.where("sync").equals("pending").count(),
     db.events.where("sync").equals("rejected").count(),
     db.players.filter((p) => p.uploadedVersion !== p.updatedAt).count(),
     db.matches
       .filter((m) => !m.localOnly && !m.leaseLost && m.uploadedVersion !== m.updatedAt)
       .count(),
+    db.tournaments.filter((t) => t.uploadedVersion !== t.updatedAt).count(),
   ]);
-  return { pending: events + players + matches, rejected };
+  return { pending: events + players + matches + tournaments, rejected };
 }
 
 /**
@@ -257,7 +294,7 @@ export async function outboxCounts(db: AppDB) {
  * alone stays the same then).
  */
 export async function outboxSignature(db: AppDB): Promise<string> {
-  const [pendingKeys, players, matches] = await Promise.all([
+  const [pendingKeys, players, matches, tournaments] = await Promise.all([
     // The keys, not a count: a pass can ack one event while another is added in the same tick,
     // and an unchanged count would leave the new one waiting for the 30 s timer.
     db.events.where("sync").equals("pending").primaryKeys(),
@@ -265,9 +302,12 @@ export async function outboxSignature(db: AppDB): Promise<string> {
     db.matches
       .filter((m) => !m.localOnly && !m.leaseLost && m.uploadedVersion !== m.updatedAt)
       .toArray(),
+    db.tournaments.filter((t) => t.uploadedVersion !== t.updatedAt).toArray(),
   ]);
-  if (pendingKeys.length + players.length + matches.length === 0) return "";
+  if (pendingKeys.length + players.length + matches.length + tournaments.length === 0) return "";
   const events = pendingKeys.map((k) => (Array.isArray(k) ? k.join(":") : String(k))).join(",");
-  const edits = [...players, ...matches].map((x) => `${x.id}@${x.updatedAt}`).sort();
+  const edits = [...players, ...matches, ...tournaments]
+    .map((x) => `${x.id}@${x.updatedAt}`)
+    .sort();
   return `${events}|${edits.join(",")}`;
 }

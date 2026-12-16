@@ -14,7 +14,7 @@ export function AppHeader({
 }: {
   title: string;
   /** Where Back goes when there is no page to go back to (a deep link). */
-  back: "/" | "/players" | "/matches";
+  back: "/" | "/players" | "/matches" | "/tournaments";
   actions?: ReactNode;
 }) {
   const { t } = useTranslation();

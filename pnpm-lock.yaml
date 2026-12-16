@@ -357,6 +357,9 @@ importers:
       '@padel-coach-mgmt/scoring-engine':
         specifier: workspace:*
         version: link:../../packages/scoring-engine
+      '@padel-coach-mgmt/tournaments':
+        specifier: workspace:*
+        version: link:../../packages/tournaments
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)

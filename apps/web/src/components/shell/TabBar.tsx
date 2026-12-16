@@ -10,7 +10,7 @@ export function TabBar({ className }: { className?: string }) {
     <nav
       aria-label={t("tabs.label")}
       className={cn(
-        "grid grid-cols-4 border-t bg-card px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+        "grid grid-cols-5 border-t bg-card px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
         className,
       )}
     >

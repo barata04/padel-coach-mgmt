@@ -81,12 +81,12 @@ test("takeover moves scoring to a second device without merging the old device's
     expect(await score(a)).toEqual(await score(b));
 
     // The home screen says where it's scored.
-    await a.goto("/");
+    await a.goto("/matches");
     const card = a.getByTestId("match-card").filter({
       has: a.locator(`a[href="/matches/${matchId}"]`),
     });
     await expect(card.getByText("Scored on another device")).toBeVisible();
-    await expect(card.getByRole("link", { name: "View match" })).toBeVisible();
+    await expect(card.getByRole("link", { name: /^View / })).toBeVisible();
   } finally {
     await contextB.close();
   }

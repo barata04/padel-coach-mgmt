@@ -23,7 +23,11 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       // Never answer an API request from the service worker (ADR-025).
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//],
+        // Fonts too, so the first offline match looks right (S3c D6).
+        globPatterns: ["**/*.{js,css,html,woff2}"],
+      },
       includeAssets: ["favicon.svg", "apple-touch-icon-180x180.png"],
       manifest: {
         name: "Padel Coach Mgmt",

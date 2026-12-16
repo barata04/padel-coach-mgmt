@@ -1,6 +1,6 @@
 // The live scoring screen (S2 §2). The score is replayed from the event log on every change.
 import type { MatchEndReason, PlayerRef, Side, Team } from "@padel-coach-mgmt/scoring-engine";
-import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -51,6 +51,7 @@ async function ignoreRejected(p: Promise<unknown>): Promise<void> {
 
 function ScoreMatch() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { matchId } = Route.useParams();
   const view = useMatch(matchId);
   const ui = useScoringUi();
@@ -170,64 +171,87 @@ function ScoreMatch() {
   }
 
   return (
-    <div className="flex h-dvh flex-col" data-testid="scoring" data-events={view.events.length}>
+    // The design's dark scorer in every theme (S3c D1): a dark scoreboard over a light panel.
+    <div
+      className="flex h-dvh flex-col bg-night"
+      data-testid="scoring"
+      data-events={view.events.length}
+    >
       <h1 className="sr-only">{t("score.title", { a: pair("A"), b: pair("B") })}</h1>
-      <Scoreboard state={state} names={names} />
-      {decisive && receivingTeam && (
-        <ReceiverPicker
-          team={receivingTeam}
+      <div className="dark text-night-text">
+        <Scoreboard
+          state={state}
           names={names}
-          selected={receiver}
-          onSelect={setReceiver}
+          place={[view.match.venue, view.match.court].filter(Boolean).join(" · ")}
         />
-      )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {readOnly && (view.status !== "finished" || view.rejected > 0) ? (
-          <ScoredElsewhere matchId={matchId} leaseLost={view.leaseLost} rejected={view.rejected} />
-        ) : view.status === "finished" ? (
-          <section className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
-            <h2 className="font-bold text-2xl">{t("score.finished")}</h2>
-            {state.winner && (
-              <p className="text-xl">{t("summary.winner", { name: pair(state.winner) })}</p>
-            )}
-            <Button asChild size="touch">
-              <Link to="/matches/$matchId/summary" params={{ matchId }}>
-                {t("home.summary")}
-              </Link>
-            </Button>
-          </section>
-        ) : (
-          <PointButtons
-            names={names}
-            disabled={pointsBlocked}
-            flash={flash}
-            onPoint={(team) => void onPoint(team)}
-          />
-        )}
-        {endsPending && <ChangeEndsPrompt onConfirm={ackEnds} />}
-        {choiceDue && (
-          <ServerChoicePrompt
-            team={choiceDue}
-            names={names}
-            onChoose={(p) => void ignoreRejected(chooseServer(db, matchId, p))}
-          />
-        )}
       </div>
-      <UndoBar
-        canUndo={canUndo}
-        redoVisible={redoVisible}
-        onUndo={() => void onUndo()}
-        onRedo={() => void onRedo()}
-        start={
-          <Button asChild variant="ghost" size="iconTouch">
-            <Link to="/" aria-label={t("nav.back")}>
+      <div className="flex min-h-0 flex-1 flex-col rounded-t-3xl bg-background pt-1 dark:bg-card">
+        {decisive && receivingTeam && (
+          <ReceiverPicker
+            team={receivingTeam}
+            names={names}
+            selected={receiver}
+            onSelect={setReceiver}
+          />
+        )}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {readOnly && (view.status !== "finished" || view.rejected > 0) ? (
+            <ScoredElsewhere
+              matchId={matchId}
+              leaseLost={view.leaseLost}
+              rejected={view.rejected}
+            />
+          ) : view.status === "finished" ? (
+            <section className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
+              <h2 className="font-bold font-display text-3xl">{t("score.finished")}</h2>
+              {state.winner && (
+                <p className="text-xl">{t("summary.winner", { name: pair(state.winner) })}</p>
+              )}
+              <Button asChild size="touch" variant="lime">
+                <Link to="/matches/$matchId/details" params={{ matchId }}>
+                  {t("score.details")}
+                </Link>
+              </Button>
+            </section>
+          ) : (
+            <PointButtons
+              names={names}
+              disabled={pointsBlocked}
+              flash={flash}
+              onPoint={(team) => void onPoint(team)}
+            />
+          )}
+          {endsPending && <ChangeEndsPrompt onConfirm={ackEnds} />}
+          {choiceDue && (
+            <ServerChoicePrompt
+              team={choiceDue}
+              names={names}
+              onChoose={(p) => void ignoreRejected(chooseServer(db, matchId, p))}
+            />
+          )}
+        </div>
+        <UndoBar
+          canUndo={canUndo}
+          redoVisible={redoVisible}
+          onUndo={() => void onUndo()}
+          onRedo={() => void onRedo()}
+          start={
+            <Button
+              variant="outline"
+              size="iconTouch"
+              className="border-border bg-card"
+              aria-label={t("nav.back")}
+              onClick={() =>
+                window.history.length > 1
+                  ? router.history.back()
+                  : void router.navigate({ to: "/matches" })
+              }
+            >
               <ArrowLeftIcon />
-            </Link>
-          </Button>
-        }
-        end={
-          <>
-            <SyncStatus compact />
+            </Button>
+          }
+          middle={<SyncStatus compact />}
+          end={
             <MatchMenu
               open={menuOpen}
               onOpenChange={setMenuOpen}
@@ -242,9 +266,9 @@ function ScoreMatch() {
               dialog={dialog}
               onDialogChange={setDialog}
             />
-          </>
-        }
-      />
+          }
+        />
+      </div>
     </div>
   );
 }

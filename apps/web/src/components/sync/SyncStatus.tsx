@@ -24,7 +24,7 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
 
   if (signedOut) {
     return (
-      <Button asChild variant="ghost" size="touch" className={cn(compact && "px-2")}>
+      <Button asChild variant="outline" className="h-9 rounded-full px-3">
         <Link
           to="/sign-in"
           data-testid="sync-status"
@@ -33,7 +33,7 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
         >
           <LogInIcon aria-hidden="true" />
           {/* Short on screen; the accessible name starts with the same words. */}
-          <span className={cn(compact && "sr-only")}>{t("sync.signInShort")}</span>
+          <span>{t("sync.signInShort")}</span>
         </Link>
       </Button>
     );
@@ -47,6 +47,13 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       : state === "pending"
         ? t(offline ? "sync.offlinePending" : "sync.pending", { count: pending })
         : t("sync.synced");
+  /** Short words for the compact form (S3c §3.4): "Offline · 4", never an icon alone. */
+  const short =
+    state === "rejected"
+      ? t("sync.short.rejected", { count: rejected })
+      : state === "pending"
+        ? t(offline ? "sync.short.offline" : "sync.short.pending", { count: pending })
+        : t("sync.short.synced");
   const Icon =
     state === "rejected"
       ? TriangleAlertIcon
@@ -60,16 +67,18 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       data-pending={pending}
       aria-live="polite"
       className={cn(
-        "flex items-center gap-1.5 px-2 text-sm",
-        state === "rejected" ? "font-semibold text-destructive" : "text-muted-foreground",
+        "flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-semibold text-[13px]",
+        state === "rejected"
+          ? "bg-destructive text-white"
+          : state === "pending"
+            ? "bg-warn-soft text-warn-text"
+            : "bg-success-soft text-success-text",
       )}
     >
       <Icon className="size-4 shrink-0" aria-hidden="true" />
       {compact ? (
         <>
-          {state !== "synced" && (
-            <span aria-hidden="true">{state === "rejected" ? rejected : pending}</span>
-          )}
+          <span aria-hidden="true">{short}</span>
           <span className="sr-only">{text}</span>
         </>
       ) : (

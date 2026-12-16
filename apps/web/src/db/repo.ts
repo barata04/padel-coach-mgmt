@@ -88,6 +88,52 @@ export async function addPlayer(
   return player;
 }
 
+/** What the player form edits: the name, the guest flag and the optional profile (S3c D2). */
+export type PlayerDetails = Pick<
+  LocalPlayer,
+  "displayName" | "isGuest" | "fullName" | "level" | "preferredSide" | "dominantHand" | "club"
+>;
+
+/** Drops empty profile fields, so "not set" is always a missing key. */
+function cleanDetails(d: PlayerDetails): PlayerDetails {
+  const text = (s: string | undefined) => (s?.trim() ? s.trim() : undefined);
+  return {
+    displayName: d.displayName.trim(),
+    isGuest: d.isGuest,
+    ...(text(d.fullName) ? { fullName: text(d.fullName) } : {}),
+    ...(d.level !== undefined ? { level: d.level } : {}),
+    ...(d.preferredSide ? { preferredSide: d.preferredSide } : {}),
+    ...(d.dominantHand ? { dominantHand: d.dominantHand } : {}),
+    ...(text(d.club) ? { club: text(d.club) } : {}),
+  };
+}
+
+export async function createPlayer(db: AppDB, details: PlayerDetails): Promise<LocalPlayer> {
+  const at = nowIso();
+  const player: LocalPlayer = {
+    id: newId(),
+    ...cleanDetails(details),
+    createdAt: at,
+    updatedAt: at,
+  };
+  await db.players.add(player);
+  return player;
+}
+
+/** Replaces a player's name, guest flag and profile; a field left empty is cleared. */
+export async function updatePlayer(db: AppDB, id: string, details: PlayerDetails): Promise<void> {
+  await db.transaction("rw", db.players, async () => {
+    const p = await db.players.get(id);
+    if (!p) return;
+    const { fullName, level, preferredSide, dominantHand, club, ...rest } = p;
+    await db.players.put({
+      ...rest,
+      ...cleanDetails(details),
+      updatedAt: nextVersion(p.updatedAt),
+    });
+  });
+}
+
 export async function renamePlayer(db: AppDB, id: string, displayName: string): Promise<void> {
   await db.transaction("rw", db.players, async () => {
     const p = await db.players.get(id);

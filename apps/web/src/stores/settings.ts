@@ -3,11 +3,12 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type Language = "pt" | "en";
-export type Theme = "light" | "dark";
+/** `auto` follows the system (S3c D7, which replaces S2 D4's manual-only toggle). */
+export type Theme = "light" | "dark" | "auto";
 
 interface Settings {
   language: Language;
-  /** Manual toggle; never follows the system theme (S2 D4). */
+  /** Light by default; the scorer's scoreboard is dark in every theme (S3c D1, D7). */
   theme: Theme;
   /** Click sound on every point (off by default, S2 D4). */
   sound: boolean;

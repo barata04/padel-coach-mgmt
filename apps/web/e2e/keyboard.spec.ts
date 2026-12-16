@@ -22,7 +22,7 @@ async function key(page: Page, k: string) {
 
 test("a full match scored with the keyboard only", async ({ page }) => {
   await setup(page);
-  await createMatch(page, "Short sets to 4");
+  await createMatch(page, "Short sets");
   await startMatch(page);
 
   for (let game = 0; game < 8; game++) {

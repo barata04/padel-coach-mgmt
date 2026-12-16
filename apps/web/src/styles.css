@@ -4,46 +4,113 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Courtside (S3c §3.1); the values are in src/lib/palette.ts and checked there. */
+  --radius: 1rem;
+  --background: #f4f5f7;
+  --foreground: #0b1220;
+  --card: #ffffff;
+  --card-foreground: #0b1220;
+  --popover: #ffffff;
+  --popover-foreground: #0b1220;
+  --primary: #0b1220;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f3;
+  --secondary-foreground: #0b1220;
+  --muted: #eef0f3;
+  --muted-foreground: #5b6473;
+  --accent: #eef0f3;
+  --accent-foreground: #0b1220;
+  --destructive: #b42318;
+  --border: #e3e6eb;
+  --input: #c4cad4;
+  --ring: #2457f5;
+  --lime: #c6f432;
+  --lime-foreground: #0b1220;
+  --pair-a: #2457f5;
+  --pair-a-text: #1e40af;
+  --pair-a-soft: #eef2ff;
+  --pair-b: #ff6b4a;
+  --pair-b-text: #b3361a;
+  --pair-b-soft: #ffe8e2;
+  --success: #15803d;
+  --success-soft: #e6f4ea;
+  --success-text: #14532d;
+  --warn-soft: #fff4d6;
+  --warn-text: #7a4b00;
+  --raised: #eef0f3;
 }
 
+/* The dark theme (D7) and the scorer's scoreboard (D1). */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #0b1220;
+  --foreground: #f4f5f7;
+  --card: #141c2b;
+  --card-foreground: #f4f5f7;
+  --popover: #141c2b;
+  --popover-foreground: #f4f5f7;
+  --primary: #f4f5f7;
+  --primary-foreground: #0b1220;
+  --secondary: #1b2436;
+  --secondary-foreground: #f4f5f7;
+  --muted: #1b2436;
+  --muted-foreground: #a9b1bf;
+  --accent: #1b2436;
+  --accent-foreground: #f4f5f7;
+  --destructive: #f97066;
+  --border: #263043;
+  --input: #3a4458;
+  --ring: #8faeff;
+  /* Pair A's fill stays #2457f5: white text on it needs that shade (palette.test.ts). */
+  --pair-a-text: #8faeff;
+  --pair-a-soft: #1a2a55;
+  --pair-b-text: #ff9a85;
+  --pair-b-soft: #3a1e18;
+  --success-soft: #12301f;
+  --success-text: #86efac;
+  --warn-soft: #3a2c0a;
+  --warn-text: #fcd34d;
+  --raised: #1b2436;
+}
+
+/* Self-hosted and precached (D6); the Latin subset covers Portuguese and English. */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* The fixed night colours of the scorer and dark cards (palette.ts). */
+  --color-night: #0b1220;
+  --color-night-raised: #1b2436;
+  --color-night-text: #f4f5f7;
+  --color-night-muted: #a9b1bf;
+  --color-night-pair-a: #4d7bff;
+  --color-night-pair-a-text: #8faeff;
+  --color-night-pair-b-text: #ff9a85;
+  --color-pair-a-deep: #1e40af;
+  --color-on-lime: #0b1220;
+  --color-white: #ffffff;
+  --color-danger: #b42318;
 }
 
 /* Point feedback flash (S2 D4). */
@@ -84,6 +151,20 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-pair-a: var(--pair-a);
+  --color-pair-a-text: var(--pair-a-text);
+  --color-pair-a-soft: var(--pair-a-soft);
+  --color-pair-b: var(--pair-b);
+  --color-pair-b-text: var(--pair-b-text);
+  --color-pair-b-soft: var(--pair-b-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-text: var(--warn-text);
+  --color-raised: var(--raised);
 }
 
 @layer base {
@@ -91,6 +172,6 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 }

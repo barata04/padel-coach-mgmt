@@ -42,6 +42,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S2 — Scorer UI | `specs/S2-scorer-ui.md` §4 (D1–D8), amended by S1 decisions 12–15 | 2026-12-15 |
 | S3a/S3b — Persistence & sync | `specs/S3-persistence-and-sync.md` §5 (D1–D11); D3 recorded as ADR-024 | 2026-12-15 |
 | S3c — UI refresh (Courtside) | `specs/S3c-ui-refresh.md` §6 (D1–D10); D1 and D7 amend S2 D4 | 2026-12-16 |
+| S3c — decisions while building (delegated to Claude) | `specs/S3c-ui-refresh.md` §8 (B1–B12) | 2026-12-16 |
 
 ## Template
 

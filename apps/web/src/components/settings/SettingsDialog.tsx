@@ -1,13 +1,9 @@
-import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { authClient } from "@/lib/auth-client";
 import { type Language, type Theme, useSettings } from "@/stores/settings";
-import { useSyncStore } from "@/stores/sync";
 
 export function SettingsDialog({
   open,
@@ -42,8 +38,9 @@ export function SettingsDialog({
             value={settings.theme}
             onChange={(e) => settings.set({ theme: e.target.value as Theme })}
           >
-            <option value="light">{t("settings.themeLight")}</option>
-            <option value="dark">{t("settings.themeDark")}</option>
+            <option value="light">{t("settings.themes.light")}</option>
+            <option value="dark">{t("settings.themes.dark")}</option>
+            <option value="auto">{t("settings.themes.auto")}</option>
           </NativeSelect>
         </div>
         <Toggle
@@ -56,7 +53,6 @@ export function SettingsDialog({
           checked={settings.vibration}
           onChange={(vibration) => settings.set({ vibration })}
         />
-        <Account onNavigate={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -81,42 +77,5 @@ function Toggle({
       />
       {label}
     </label>
-  );
-}
-
-/** Who is signed in, for sync (S3 D2, D9). */
-function Account({ onNavigate }: { onNavigate: () => void }) {
-  const { t } = useTranslation();
-  const session = authClient.useSession();
-  const email = session.data?.user.email;
-  return (
-    <section className="grid gap-2 border-t pt-4" aria-labelledby="account-heading">
-      <h3 id="account-heading" className="font-semibold">
-        {t("auth.account")}
-      </h3>
-      {email ? (
-        <>
-          <p className="text-muted-foreground">{t("auth.signedInAs", { email })}</p>
-          <Button
-            variant="outline"
-            size="touch"
-            onClick={() =>
-              void authClient.signOut().then(() => useSyncStore.getState().requestSync())
-            }
-          >
-            {t("auth.signOut")}
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className="text-muted-foreground">{t("auth.signedOut")}</p>
-          <Button asChild variant="outline" size="touch">
-            <Link to="/sign-in" onClick={onNavigate}>
-              {t("auth.signInButton")}
-            </Link>
-          </Button>
-        </>
-      )}
-    </section>
   );
 }

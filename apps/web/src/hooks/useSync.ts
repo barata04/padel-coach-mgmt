@@ -66,14 +66,13 @@ export function useSync() {
       if (s.nudges !== prev.nudges) void run();
     });
     let lastPending: number | undefined;
-    const pendingSub = liveQuery(() => db.events.where("sync").equals("pending").count()).subscribe(
-      {
-        next: (pending) => {
-          if (lastPending !== undefined && pending > lastPending) soon();
-          lastPending = pending;
-        },
+    // Anything new to send (points, or a player or match edited) starts a pass soon.
+    const pendingSub = liveQuery(async () => (await outboxCounts(db)).pending).subscribe({
+      next: (pending) => {
+        if (lastPending !== undefined && pending > lastPending) soon();
+        lastPending = pending;
       },
-    );
+    });
 
     return () => {
       stopped = true;

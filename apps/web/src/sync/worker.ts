@@ -54,6 +54,12 @@ async function syncPlayers(db: AppDB, api: ApiCall, device: string) {
       {
         displayName: p.displayName,
         isGuest: p.isGuest,
+        // Every profile field is sent, null when not set, so clearing one reaches the server.
+        fullName: p.fullName ?? null,
+        level: p.level ?? null,
+        preferredSide: p.preferredSide ?? null,
+        dominantHand: p.dominantHand ?? null,
+        club: p.club ?? null,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
         deletedAt: p.deletedAt ?? null,
@@ -227,11 +233,19 @@ export function syncOnce(db: AppDB, api: ApiCall): Promise<SyncOutcome> {
   return running;
 }
 
-/** Counts for the "N points not synced" indicator (ADR-004). */
+/**
+ * Counts for the "N changes not synced" indicator (ADR-004). Pending covers events, and players
+ * and matches edited since their last upload (S3c: a profile edit alone must start a sync too).
+ * Matches waiting for the owner's OK (S3 D6) or scored elsewhere are not counted.
+ */
 export async function outboxCounts(db: AppDB) {
-  const [pending, rejected] = await Promise.all([
+  const [events, rejected, players, matches] = await Promise.all([
     db.events.where("sync").equals("pending").count(),
     db.events.where("sync").equals("rejected").count(),
+    db.players.filter((p) => p.uploadedVersion !== p.updatedAt).count(),
+    db.matches
+      .filter((m) => !m.localOnly && !m.leaseLost && m.uploadedVersion !== m.updatedAt)
+      .count(),
   ]);
-  return { pending, rejected };
+  return { pending: events + players + matches, rejected };
 }

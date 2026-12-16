@@ -135,7 +135,7 @@ The fields the domain model already lists for a player (`docs/01-domain-model.md
 
 - **Database:** a generated migration adds the five nullable columns to `players`. Drizzle stays on 0.45.x and `drizzle-kit push` is never used.
 - **Contracts and API:** `PlayerUpload` and `PulledPlayer` gain the fields. They're optional, so an older app version that leaves them out still syncs. `PUT /api/players/:id` stores them under the same last-write-wins rule (S3 D8), and the pull returns them.
-- **Device:** Dexie version 3 adds the fields to local players (no new indexes). Export and import carry them; the export format version stays 1, because the fields are optional.
+- **Device:** local players gain the fields. They are not indexed, so no Dexie version change is needed (decided while building, 2026-12-16). Export and import carry them; the export format version stays 1, because the fields are optional.
 - `photoUrl` is left out, since it needs file storage, which no slice has planned yet.
 
 ### 3.6 Out of scope
@@ -167,7 +167,7 @@ The fields the domain model already lists for a player (`docs/01-domain-model.md
 - **Unit tests:**
   - token contrast pairs (§3.1);
   - the player row's matches, win rate and form, including guests and unfinished matches;
-  - the Dexie version 3 upgrade, and export and import with the profile fields;
+  - export and import with the profile fields;
   - the month counts on Home;
   - the point-log tags and score-after-point;
   - the match description rules.
@@ -197,3 +197,21 @@ D3–D10 were decided as recommended. D1 and D2 were decided differently from th
 5. **The app still works fully offline**, including the fonts (D6), and installs as before.
 6. **`pnpm check` and the e2e suite pass in CI,** with the Postgres integration tests. The migration is generated and committed, and the regenerated screenshot set is attached to the pull request.
 7. **The owner has checked the dark scorer courtside** on a phone in daylight (D1).
+
+## 8. Decisions made while building (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16 ("go for all decisions yourself"); each is open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Dexie version | Not bumped. The profile fields are not indexed, so local players simply gain them (§3.5). |
+| B2 | Wire format of the profile | On upload, `null` clears a field and a field left out keeps the stored value, so an older app version can't wipe a profile. The device always sends all five fields. |
+| B3 | Dark scorer (D1) | The scoreboard is dark in both themes, as designed. The panel with the point buttons follows the theme: light ground in Light, a dark card in Dark. Pair colours and button text are fixed in both. |
+| B4 | Pair A in the dark theme | Pair A's fill stays `#2457F5` in every theme, because white text on the lighter `#4D7BFF` fails AA (3.9:1). The lighter blue is used only for thin marks on the night background. |
+| B5 | Match detail route | `/matches/:id/details`. The old `/summary` route redirects to it. Live rows in lists open the scorer; other rows open the detail. |
+| B6 | Import | In the New match header (an imported match opens at once) and in Profile → Data and sync. |
+| B7 | Unsent players and matches | They count as pending changes in the sync status and start a sync, like points do. Before, a player edit alone waited for the next point or reconnect (an S3a gap the Players screen made visible). |
+| B8 | Point flash and reduced motion | The flash plays only when the system allows motion. The e2e suite runs with reduced motion, which also cuts a ~0.9 s wait per tap that Playwright spent on the animation (present on `main` too). |
+| B9 | e2e owner reset | `POST /api/e2e/reset-owner` deletes passkeys only, not sessions: deleting sessions signed out the other tests running in parallel (an S3b flake). |
+| B10 | Signed-out avatar and chips | A person icon replaces "?" initials. Every sync chip, the compact one included, shows words ("Sign in", "Offline · 4", "Synced"). |
+| B11 | One lime action per screen | Players keeps lime for "Add player"; its "+ New match" is an outline icon. Home, Matches and Profile use the lime "+". Laptops use the sidebar's "+ New match" (`N`). |
+| B12 | Screenshot set | A 12-screen set at the three viewports replaces the 36-screen capture for review; it covers every new screen. |

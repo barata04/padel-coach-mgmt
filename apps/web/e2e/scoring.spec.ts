@@ -17,7 +17,7 @@ import {
 test("a full match, short sets to 4 with a super tiebreak", async ({ page }) => {
   test.setTimeout(120_000); // about 90 points, each saved and checked
   await setup(page);
-  await createMatch(page, "Short sets to 4");
+  await createMatch(page, "Short sets");
   await startMatch(page);
 
   // Set 1, game 1 (Ana serves). After it: change ends, then pair B's server is required.
@@ -77,7 +77,11 @@ test("a full match, short sets to 4 with a super tiebreak", async ({ page }) => 
   expect(prompts.choices).toBe(0);
 
   await expect(page.getByRole("heading", { name: "Match finished" })).toBeVisible();
-  await page.getByRole("link", { name: "Summary" }).click();
+  await page.getByRole("link", { name: "Match details" }).click();
   await expect(page.getByTestId("final-score")).toHaveText("5-4 (7-0)  0-4  [10-0]");
-  await expect(page.getByText("Winner: Ana / Bea")).toBeVisible();
+  await expect(page.getByTestId("match-description")).toHaveText(
+    "Ana / Bea won in a super tiebreak.",
+  );
+  await page.getByRole("tab", { name: "Points" }).click();
+  await expect(page.getByTestId("point-row").first()).toContainText("Match point");
 });

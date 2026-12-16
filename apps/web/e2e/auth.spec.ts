@@ -32,12 +32,13 @@ test("set up a passkey with the token, sign out, and sign in with it", async ({ 
   await page.getByLabel("Setup token").fill(SETUP_TOKEN);
   await page.getByRole("button", { name: "Create passkey" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByText("Signed in as owner@e2e.test")).toBeVisible();
+  await page.getByRole("link", { name: "Profile" }).filter({ visible: true }).first().click();
+  await expect(page.getByText("Owner · owner@e2e.test")).toBeVisible();
+  // The passkey just created is listed (S3c D8).
+  await expect(page.getByText(/^Added /)).toHaveCount(1);
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByText(/^Not signed in/)).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByText("Not signed in", { exact: true })).toBeVisible();
   await expect(syncStatus(page)).toHaveAttribute("data-state", "signed-out");
 
   await syncStatus(page).click();

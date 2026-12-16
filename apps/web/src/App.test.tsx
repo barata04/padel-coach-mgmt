@@ -13,15 +13,16 @@ function keys(obj: object, prefix = ""): string[] {
 }
 
 describe("web app", () => {
-  it("renders the match list in Portuguese by default", async () => {
+  it("renders Home in Portuguese by default, with the tabs (S3c D3)", async () => {
     const router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/"] }) });
     render(
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Padel Coach Mgmt" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Novo jogo" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Painel" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("link", { name: /Novo jogo/ })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Jogos" }).length).toBeGreaterThan(0);
   });
 
   it("has the same translation keys in PT and EN (S2 §5.6)", () => {

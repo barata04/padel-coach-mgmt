@@ -1,6 +1,12 @@
 // The sync API's request and response shapes (ADR-004; S3 spec §3).
 import { z } from "zod";
-import { fourDifferentPlayers, Id, IsoDateTime, MatchFields } from "./match.ts";
+import {
+  fourDifferentPlayers,
+  Id,
+  IsoDateTime,
+  MatchFields,
+  PlayerProfileFields,
+} from "./match.ts";
 
 /** Every sync request names the sending device (ADR-004, ADR-024). */
 export const DEVICE_ID_HEADER = "x-device-id";
@@ -9,9 +15,19 @@ export const MAX_PUSH_BATCH = 200;
 
 const DeletedAt = IsoDateTime.nullable().optional();
 
+/** Profile fields on the wire: null clears one; an older app that leaves them out still syncs. */
+const ProfileOnWire = {
+  fullName: PlayerProfileFields.fullName.nullable().optional(),
+  level: PlayerProfileFields.level.nullable().optional(),
+  preferredSide: PlayerProfileFields.preferredSide.nullable().optional(),
+  dominantHand: PlayerProfileFields.dominantHand.nullable().optional(),
+  club: PlayerProfileFields.club.nullable().optional(),
+};
+
 export const PlayerUpload = z.object({
   displayName: z.string().trim().min(1).max(60),
   isGuest: z.boolean(),
+  ...ProfileOnWire,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   deletedAt: DeletedAt,
@@ -100,6 +116,11 @@ export const PulledPlayer = z.object({
   id: Id,
   displayName: z.string(),
   isGuest: z.boolean(),
+  fullName: z.string().nullable(),
+  level: z.number().nullable(),
+  preferredSide: PlayerProfileFields.preferredSide.nullable(),
+  dominantHand: PlayerProfileFields.dominantHand.nullable(),
+  club: z.string().nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   deletedAt: IsoDateTime.nullable(),

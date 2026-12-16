@@ -72,12 +72,48 @@ export const MatchEvent = z.discriminatedUnion("type", [
 export type MatchEvent = Engine.MatchEvent;
 export type MatchFormat = Engine.MatchFormat;
 
+/** `drive` plays the right side, `reves` the left (domain model §2; S3c D2). */
+export const PREFERRED_SIDES = ["drive", "reves", "both"] as const;
+export const PreferredSide = z.enum(PREFERRED_SIDES);
+export type PreferredSide = z.infer<typeof PreferredSide>;
+export const DOMINANT_HANDS = ["right", "left"] as const;
+export const DominantHand = z.enum(DOMINANT_HANDS);
+export type DominantHand = z.infer<typeof DominantHand>;
+/** Playing level, 1.0 to 7.0 in steps of 0.5 (S3c §3.5). */
+export const PLAYER_LEVELS = Array.from({ length: 13 }, (_, i) => 1 + i / 2);
+export const PlayerLevel = z
+  .number()
+  .min(1)
+  .max(7)
+  .refine((n) => Number.isInteger(n * 2), { message: "Levels go in steps of 0.5" });
+
+/** The optional profile of a player (S3c D2). A guest can be a name alone. */
+export const PlayerProfileFields = {
+  fullName: z.string().trim().min(1).max(120),
+  level: PlayerLevel,
+  preferredSide: PreferredSide,
+  dominantHand: DominantHand,
+  club: z.string().trim().min(1).max(80),
+};
+export const PLAYER_PROFILE_KEYS = Object.keys(PlayerProfileFields) as (
+  | "fullName"
+  | "level"
+  | "preferredSide"
+  | "dominantHand"
+  | "club"
+)[];
+
 /** A player in the local players list. */
 export const Player = z.object({
   id: Id,
   displayName: z.string().trim().min(1).max(60),
   isGuest: z.boolean(),
   createdAt: IsoDateTime,
+  fullName: PlayerProfileFields.fullName.optional(),
+  level: PlayerProfileFields.level.optional(),
+  preferredSide: PlayerProfileFields.preferredSide.optional(),
+  dominantHand: PlayerProfileFields.dominantHand.optional(),
+  club: PlayerProfileFields.club.optional(),
 });
 export type Player = z.infer<typeof Player>;
 

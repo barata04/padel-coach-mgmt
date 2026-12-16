@@ -15,6 +15,7 @@ import {
   startMatch,
   undo,
   updateMatch,
+  updatePlayer,
 } from "./repo";
 
 let db: AppDB;
@@ -146,6 +147,26 @@ describe("export / import", () => {
       expect(await importMatch(other, file)).toEqual({ ok: true, matchId: m.id, asCopy: false });
       expect(await other.events.count()).toBe(4);
       expect(await other.players.count()).toBe(4);
+    } finally {
+      await other.delete();
+    }
+  });
+
+  it("carries the player profile through export and import (S3c D2)", async () => {
+    const m = await playedMatch();
+    const profile = {
+      fullName: "Ana Costa",
+      level: 4.5,
+      preferredSide: "reves",
+      club: "Norte",
+    } as const;
+    await updatePlayer(db, m.pairA[0], { displayName: "Ana", isGuest: false, ...profile });
+    const file = JSON.parse(JSON.stringify(await exportMatch(db, m.id)));
+    expect(file.players.find((p: { id: string }) => p.id === m.pairA[0])).toMatchObject(profile);
+    const other = new AppDB(`test-${n}-profile`);
+    try {
+      expect(await importMatch(other, file)).toMatchObject({ ok: true });
+      expect(await other.players.get(m.pairA[0])).toMatchObject(profile);
     } finally {
       await other.delete();
     }

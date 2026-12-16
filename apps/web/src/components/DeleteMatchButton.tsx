@@ -13,12 +13,23 @@ import { db } from "@/db/db";
 import { deleteMatch } from "@/db/repo";
 
 /** Deleting is outside play, so it asks for confirmation (S2 D3 only rules out dialogs in play). */
-export function DeleteMatchButton({ matchId }: { matchId: string }) {
+export function DeleteMatchButton({
+  matchId,
+  onDeleted,
+}: {
+  matchId: string;
+  onDeleted?: () => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="touch" variant="ghost" onClick={() => setOpen(true)}>
+      <Button
+        size="touch"
+        variant="ghost"
+        className="text-destructive"
+        onClick={() => setOpen(true)}
+      >
         <Trash2Icon />
         {t("home.delete")}
       </Button>
@@ -35,7 +46,12 @@ export function DeleteMatchButton({ matchId }: { matchId: string }) {
             <Button
               size="touch"
               variant="destructive"
-              onClick={() => void deleteMatch(db, matchId).then(() => setOpen(false))}
+              onClick={() =>
+                void deleteMatch(db, matchId).then(() => {
+                  setOpen(false);
+                  onDeleted?.();
+                })
+              }
             >
               {t("home.delete")}
             </Button>

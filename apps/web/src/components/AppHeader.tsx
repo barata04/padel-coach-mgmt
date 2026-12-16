@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, SettingsIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+// The header of full-screen pages outside the tabs (S3c §3.2): back, a title in the display
+// face, optional actions and the sync status. Preferences moved to Profile.
+import { useRouter } from "@tanstack/react-router";
+import { ArrowLeftIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
 
@@ -12,33 +13,27 @@ export function AppHeader({
   actions,
 }: {
   title: string;
-  /** Route to go back to; omitted on the home screen. */
-  back?: "/" | "/players";
+  /** Where Back goes when there is no page to go back to (a deep link). */
+  back: "/" | "/players" | "/matches";
   actions?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const router = useRouter();
   return (
-    <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur">
-      {back && (
-        <Button asChild variant="ghost" size="iconTouch">
-          <Link to={back} aria-label={t("nav.back")}>
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
-      )}
-      <h1 className="min-w-0 flex-1 truncate font-bold text-xl">{title}</h1>
-      {actions}
-      <SyncStatus />
+    <header className="sticky top-0 z-10 flex min-h-16 items-center gap-2 bg-background/95 px-3 py-2 backdrop-blur">
       <Button
         variant="ghost"
-        size="iconTouch"
-        aria-label={t("settings.title")}
-        onClick={() => setSettingsOpen(true)}
+        size="icon"
+        aria-label={t("nav.back")}
+        onClick={() =>
+          window.history.length > 1 ? router.history.back() : void router.navigate({ to: back })
+        }
       >
-        <SettingsIcon />
+        <ArrowLeftIcon />
       </Button>
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <h1 className="min-w-0 flex-1 truncate font-bold font-display text-[22px]">{title}</h1>
+      {actions}
+      <SyncStatus compact />
     </header>
   );
 }

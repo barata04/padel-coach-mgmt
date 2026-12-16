@@ -20,19 +20,24 @@ test("export then re-import as a copy", async ({ page }, testInfo) => {
   expect(data.events).toHaveLength(3);
 
   await page.keyboard.press("Escape");
-  await page.goto("/");
+  await page.goto("/profile");
   await page.getByTestId("import-input").setInputFiles(file);
   await expect(
     page.getByRole("status").and(page.locator(":not([data-testid=sync-status])")),
   ).toHaveText("This match already exists here, so it was imported as a copy.");
+  await page.goto("/matches");
   const cards = page.getByTestId("match-card");
   await expect(cards).toHaveCount(2);
-  await cards.nth(1).getByRole("link", { name: "Continue scoring" }).click();
+  await cards
+    .nth(1)
+    .getByRole("link", { name: /^Score / })
+    .click();
   await expectPoints(page, "15", "15");
 });
 
 test("a broken file is refused", async ({ page }, testInfo) => {
   await setup(page);
+  await page.goto("/profile");
   const file = testInfo.outputPath("broken.json");
   await import("node:fs/promises").then((fs) => fs.writeFile(file, '{"kind":"nope"}'));
   await page.getByTestId("import-input").setInputFiles(file);

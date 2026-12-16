@@ -1,0 +1,317 @@
+# The on-demand AWS copy of the app (ADR-009, ADR-010, S7). Manual up and down; every 30 minutes
+# an expired stack is destroyed, every night at 02:00 UTC any stack is, and on the 1st of each
+# month a whole cycle (up, smoke check, load test, down, leftover check) proves it still works.
+# Everything is skipped until the owner has run infra/bootstrap and set AWS_ONDEMAND_ROLE_ARN
+# (docs/runbook.md §6).
+name: aws-ondemand
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "up or down"
+        type: choice
+        options: [up, down]
+        default: up
+      hours:
+        description: "Hours until the scheduled teardown (1-24)"
+        type: number
+        default: 4
+      sha:
+        description: "Commit whose images to run (default: the one production runs)"
+        type: string
+        default: ""
+      seed:
+        description: "Seed the invented demo data"
+        type: boolean
+        default: true
+      loadtest:
+        description: "Run the live load test after up"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "*/30 * * * *" # destroy an expired stack
+    - cron: "0 2 * * *" # destroy any stack
+    - cron: "0 4 1 * *" # the monthly whole cycle
+
+permissions:
+  contents: read
+
+# One stack at a time (S7 D8); a teardown never cancels a running up, it waits.
+concurrency:
+  group: aws-ondemand
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  TF_VAR_state_bucket: ${{ vars.TOFU_STATE_BUCKET }}
+  TF_VAR_state_kms_key: ${{ vars.TOFU_STATE_KMS_KEY }}
+  TF_VAR_domain: ${{ vars.AWS_ONDEMAND_DOMAIN }}
+  TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+  TF_VAR_permissions_boundary_arn: ${{ vars.AWS_ONDEMAND_BOUNDARY_ARN }}
+  TF_VAR_created_by: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  WORKDIR: infra/envs/aws-ondemand
+  IDENTITY: ^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/heads/main$
+  ISSUER: https://token.actions.githubusercontent.com
+
+jobs:
+  resolve:
+    name: what to do
+    if: vars.AWS_ONDEMAND_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    environment: aws-ondemand
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      up: ${{ steps.what.outputs.up }}
+      down: ${{ steps.what.outputs.down }}
+      hours: ${{ steps.what.outputs.hours }}
+      seed: ${{ steps.what.outputs.seed }}
+      loadtest: ${{ steps.what.outputs.loadtest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: node
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ONDEMAND_ROLE_ARN }}
+          aws-region: eu-central-1
+      - id: what
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          ACTION: ${{ inputs.action }}
+          HOURS: ${{ inputs.hours }}
+          SEED: ${{ inputs.seed }}
+          LOADTEST: ${{ inputs.loadtest }}
+        run: |
+          up=false down=false hours=4 seed=true loadtest=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            [ "$ACTION" = up ] && up=true || down=true
+            hours=$HOURS seed=$SEED loadtest=$LOADTEST
+            node packages/ops/src/cli.ts expires-at "$hours" >/dev/null # rejects hours outside 1-24
+          elif [ "$CRON" = "0 4 1 * *" ]; then
+            up=true down=true hours=1 seed=true loadtest=true
+          else
+            aws resourcegroupstaggingapi get-resources --tag-filters Key=env,Values=aws-ondemand > tagged.json
+            mode=expired; [ "$CRON" = "0 2 * * *" ] && mode=nightly
+            down=$(node packages/ops/src/cli.ts should-tear-down tagged.json "$mode")
+          fi
+          { echo "up=$up"; echo "down=$down"; echo "hours=$hours"; echo "seed=$seed"; echo "loadtest=$loadtest"; } >> "$GITHUB_OUTPUT"
+
+  up:
+    needs: resolve
+    if: needs.resolve.outputs.up == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: aws-ondemand
+      url: https://app.aws.${{ vars.AWS_ONDEMAND_DOMAIN }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+    env:
+      HOURS: ${{ needs.resolve.outputs.hours }}
+      SEED: ${{ needs.resolve.outputs.seed }}
+      LOADTEST: ${{ needs.resolve.outputs.loadtest }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_TOKEN }}
+      TF_VAR_owner_email: ${{ secrets.OWNER_EMAIL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: opentofu node
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ONDEMAND_ROLE_ARN }}
+          aws-region: eu-central-1
+          role-duration-seconds: 3600
+
+      - name: Which commit (S7 D11)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          sha=$INPUT_SHA
+          if [ -z "$sha" ]; then
+            # The newest production deployment that succeeded.
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=production&per_page=20" --jq '.[].id'); do
+              state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state')
+              if [ "$state" = success ]; then
+                sha=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id" --jq .sha); break
+              fi
+            done
+          fi
+          echo "$sha" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::no production deployment found; pass sha"; exit 1; }
+          echo "TF_VAR_release_sha=$sha" >> "$GITHUB_ENV"
+
+      - name: Verify the images' signatures and pin them by digest (S4 D10)
+        run: |
+          for app in api web; do
+            ref="ghcr.io/$GITHUB_REPOSITORY_OWNER/padel-coach-mgmt-$app:$TF_VAR_release_sha"
+            digest=$(cosign verify --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref" \
+              | jq -r '.[0].critical.image."docker-manifest-digest"')
+            echo "TF_VAR_${app}_image=ghcr.io/$GITHUB_REPOSITORY_OWNER/padel-coach-mgmt-$app@$digest" >> "$GITHUB_ENV"
+          done
+
+      - name: Settings for this run
+        env:
+          GRAFANA_OTLP_ENDPOINT: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
+          GRAFANA_OTLP_USER: ${{ secrets.GRAFANA_OTLP_USER }}
+          GRAFANA_OTLP_TOKEN: ${{ secrets.GRAFANA_OTLP_TOKEN }}
+        run: |
+          echo "TF_VAR_expires_at=$(node packages/ops/src/cli.ts expires-at "$HOURS")" >> "$GITHUB_ENV"
+          # One runner opens every viewer, so the per-client limit is raised for a load test.
+          [ "$LOADTEST" = true ] && echo "TF_VAR_live_max_per_ip=2000" >> "$GITHUB_ENV" || true
+          # Telemetry to the production Grafana stack, when its OTLP secrets are set (S7 §3).
+          if [ -n "$GRAFANA_OTLP_ENDPOINT" ]; then
+            otel=$(jq -nc --arg e "$GRAFANA_OTLP_ENDPOINT" --arg u "$GRAFANA_OTLP_USER" --arg t "$GRAFANA_OTLP_TOKEN" \
+              '{endpoint: $e, user: $u, token: $t}')
+            echo "::add-mask::$otel"
+            echo "TF_VAR_otel=$otel" >> "$GITHUB_ENV"
+          fi
+
+      - name: tofu apply, services stopped (migrate first, S7 D4)
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu init
+          tofu apply -lock-timeout=5m -auto-approve -no-color -var api_count=0 -var web_count=0
+          tofu output -json > "$RUNNER_TEMP/out.json"
+
+      - name: Migrate, then seed
+        run: |
+          out="$RUNNER_TEMP/out.json"
+          cluster=$(jq -r .cluster.value "$out")
+          net=$(jq -c '.task_network.value | {awsvpcConfiguration: {subnets, securityGroups: .security_groups, assignPublicIp: "ENABLED"}}' "$out")
+          run_task() { # name, overrides json
+            arn=$(aws ecs run-task --cluster "$cluster" --launch-type FARGATE \
+              --task-definition "$(jq -r ".task_definitions.value.$1" "$out")" \
+              --network-configuration "$net" --overrides "$2" --query 'tasks[0].taskArn' --output text)
+            aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$arn"
+            code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
+            echo "$1 exited with $code"; test "$code" = 0
+          }
+          run_task migrate '{}'
+          if [ "$SEED" = true ] || [ "$LOADTEST" = true ]; then
+            overrides='{}'
+            if [ "$LOADTEST" = true ]; then
+              token=$(openssl rand -hex 32); echo "::add-mask::$token"
+              echo "LOADTEST_TOKEN=$token" >> "$GITHUB_ENV"
+              overrides=$(jq -nc --arg t "$token" --arg h "$HOURS" \
+                '{containerOverrides: [{name: "seed", environment: [{name: "LOADTEST_SESSION_TOKEN", value: $t}, {name: "LOADTEST_SESSION_HOURS", value: $h}]}]}')
+            fi
+            run_task seed "$overrides"
+          fi
+
+      - name: tofu apply, services running
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu apply -lock-timeout=5m -auto-approve -no-color
+          cluster=$(tofu output -raw cluster)
+          aws ecs wait services-stable --cluster "$cluster" --services api web
+
+      - name: Smoke check
+        run: |
+          url=$(jq -r .url.value "$RUNNER_TEMP/out.json")
+          for path in /healthz /; do
+            for i in $(seq 1 40); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$url$path") && [ "$code" = 200 ] && break
+              sleep 6
+            done
+            echo "$path $code"; test "$code" = 200
+          done
+          group=$(jq -r .api_log_group.value "$RUNNER_TEMP/out.json")
+          {
+            echo "### On-demand stack is up"
+            echo "- URL: $url (until $TF_VAR_expires_at)"
+            echo "- Images: \`$TF_VAR_release_sha\`"
+            echo "- First passkey: read the setup token with"
+            echo "  \`aws logs filter-log-events --log-group-name $group --filter-pattern '\"owner setup required\"'\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "BASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Build k6 with xk6-sse (S7 D10)
+        if: env.LOADTEST == 'true'
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/xk6" -w /xk6 grafana/xk6:1.5.1 \
+            build v2.4.0 --with github.com/phymbert/xk6-sse@v0.2.0 --output /xk6/k6
+          ./k6 version
+
+      - name: Live load test
+        if: env.LOADTEST == 'true'
+        env:
+          DURATION: ${{ github.event_name == 'schedule' && '2m' || '5m' }}
+        run: |
+          secret=$(aws ssm get-parameter --with-decryption --name /padel-ondemand/BETTER_AUTH_SECRET --query Parameter.Value --output text)
+          echo "::add-mask::$secret"
+          cookie=$(BETTER_AUTH_SECRET="$secret" node packages/ops/src/cli.ts session-cookie "$LOADTEST_TOKEN")
+          echo "::add-mask::$cookie"
+          cd loadtest
+          set +e
+          SESSION_COOKIE="$cookie" ../k6 run --quiet live.js
+          code=$?
+          set -e
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+  down:
+    needs: [resolve, up]
+    # After a monthly cycle's up, even a failed one: a half-built stack must not be left behind.
+    if: always() && needs.resolve.outputs.down == 'true'
+    runs-on: ubuntu-24.04
+    environment: aws-ondemand
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_TOKEN }}
+      # destroy reads no image or secret; placeholders satisfy the variables.
+      TF_VAR_owner_email: owner@example.invalid
+      TF_VAR_api_image: none
+      TF_VAR_web_image: none
+      TF_VAR_release_sha: none
+      TF_VAR_expires_at: "2000-01-01T00:00:00Z"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: opentofu node
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ONDEMAND_ROLE_ARN }}
+          aws-region: eu-central-1
+          role-duration-seconds: 3600
+      - name: tofu destroy
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu init
+          tofu destroy -lock-timeout=5m -auto-approve -no-color
+      - name: Nothing left behind (S7 D9)
+        run: |
+          # The Tagging API lags behind deletes; give it up to 10 minutes.
+          for i in $(seq 1 10); do
+            aws resourcegroupstaggingapi get-resources --tag-filters Key=env,Values=aws-ondemand > tagged.json
+            aws ec2 describe-network-interfaces --filters 'Name=description,Values=*padel-ondemand*' > enis.json
+            aws logs describe-log-groups --log-group-name-prefix /padel-ondemand/ > logs.json
+            aws ssm describe-parameters --parameter-filters Key=Path,Option=Recursive,Values=/padel-ondemand > params.json
+            node packages/ops/src/cli.ts leftovers tagged.json enis.json logs.json params.json && exit 0
+            sleep 60
+          done
+          exit 1
+      - name: Tell the owner (S4b)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || exit 0
+          curl -sf -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=AWS on-demand teardown failed or left resources behind: $RUN" >/dev/null

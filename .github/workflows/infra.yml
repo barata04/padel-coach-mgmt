@@ -82,6 +82,62 @@ jobs:
             ].join("\n\n");
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
 
+  # S7 §4: the on-demand stack is planned on pull requests too, with the same read-only role.
+  # It is only ever applied by aws-ondemand.yml.
+  plan-aws-ondemand:
+    if: github.event_name == 'pull_request' && vars.TOFU_STATE_BUCKET != '' && vars.AWS_ONDEMAND_BOUNDARY_ARN != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      WORKDIR: infra/envs/aws-ondemand
+      TF_VAR_domain: ${{ vars.AWS_ONDEMAND_DOMAIN }}
+      TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      TF_VAR_permissions_boundary_arn: ${{ vars.AWS_ONDEMAND_BOUNDARY_ARN }}
+      # A plan of the code only: placeholders stand in for what an up run decides.
+      TF_VAR_api_image: ghcr.io/example/padel-coach-mgmt-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      TF_VAR_web_image: ghcr.io/example/padel-coach-mgmt-web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      TF_VAR_release_sha: plan
+      TF_VAR_owner_email: owner@example.invalid
+      TF_VAR_expires_at: "2000-01-01T00:00:00Z"
+      TF_VAR_created_by: pull request plan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: opentofu
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.TOFU_PLAN_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: tofu plan
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_READ }}
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu init
+          set +e
+          tofu plan -lock=false -no-color -detailed-exitcode > plan.txt 2>&1
+          code=$?
+          set -e
+          cat plan.txt
+          test "$code" != 1
+      - name: Comment the plan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require("node:fs");
+            const text = fs.readFileSync(`${process.env.WORKDIR}/plan.txt`, "utf8");
+            const summary = text.split("\n").filter((l) => /^(Plan:|No changes)/.test(l)).join("\n");
+            const body = [
+              "### OpenTofu plan: aws-ondemand",
+              summary || "(see the job log)",
+              "<details><summary>Full plan</summary>\n\n```\n" + text.slice(-60000) + "\n```\n</details>",
+            ].join("\n\n");
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+
   apply:
     if: github.event_name != 'pull_request' && vars.TOFU_STATE_BUCKET != ''
     runs-on: ubuntu-24.04

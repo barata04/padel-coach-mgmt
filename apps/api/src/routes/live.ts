@@ -98,8 +98,15 @@ const putShareRoute = createRoute({
   },
 });
 
-/** The client's address, for the per-client limit only: in memory, never logged (S5 D7). */
-const clientKey = (c: Context) => c.req.header("cf-connecting-ip") ?? "direct";
+/**
+ * The client's address, for the per-client limit only: in memory, never logged (S5 D7). With
+ * x-forwarded-for, the last entry is the one the load balancer added; earlier ones are the
+ * client's own claims.
+ */
+export function clientKey(header: string | undefined, name: Env["CLIENT_IP_HEADER"]): string {
+  const value = name === "x-forwarded-for" ? header?.split(",").at(-1) : header;
+  return value?.trim() || "direct";
+}
 
 function lastEventId(c: Context): number | null {
   const raw = c.req.header("last-event-id") ?? c.req.query("after");
@@ -126,7 +133,8 @@ export function liveRoutes(deps: LiveDeps) {
   });
 
   const openStream = (c: Context, match: StreamMatch, kind: StreamKind, shareId?: string) => {
-    const release = deps.live.admit(clientKey(c));
+    const header = deps.env.CLIENT_IP_HEADER;
+    const release = deps.live.admit(clientKey(c.req.header(header), header));
     if (!release) {
       c.header("Retry-After", "10");
       return c.json(err("BUSY", "Too many live connections; retry shortly"), 503);

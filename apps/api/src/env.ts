@@ -20,6 +20,11 @@ export const Env = z.object({
   /** Live stream limits per instance and per client (S5 D7); a load test (S7) tunes them. */
   LIVE_MAX_STREAMS: z.coerce.number().int().min(1).default(2000),
   LIVE_MAX_PER_IP: z.coerce.number().int().min(1).default(20),
+  /**
+   * The header carrying the client's address, set by the proxy in front (S7): Cloudflare's
+   * cf-connecting-ip in production, x-forwarded-for behind the AWS load balancer.
+   */
+  CLIENT_IP_HEADER: z.enum(["cf-connecting-ip", "x-forwarded-for"]).default("cf-connecting-ip"),
   /** The OpenTelemetry collector's OTLP/HTTP URL (S4 §3.5). Telemetry is off without it. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   /** The release's commit sha, reported as service.version. */

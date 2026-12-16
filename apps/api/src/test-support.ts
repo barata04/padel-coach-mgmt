@@ -20,6 +20,7 @@ export const testEnv = (url: string): Env => ({
   SMTP_PORT: 587,
   LIVE_MAX_STREAMS: 2000,
   LIVE_MAX_PER_IP: 1000,
+  CLIENT_IP_HEADER: "cf-connecting-ip",
   DATABASE_URL: url,
   BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
   OWNER_EMAIL: OWNER,

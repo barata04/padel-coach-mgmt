@@ -32,3 +32,12 @@ describe("shutdown drain (S4 §3.2)", () => {
     expect((await app.request("/healthz")).status).toBe(200);
   });
 });
+
+describe("client address for the live limits (S7)", async () => {
+  const { clientKey } = await import("./routes/live.ts");
+  it("reads Cloudflare's header, or the load balancer's last x-forwarded-for entry", () => {
+    expect(clientKey("203.0.113.9", "cf-connecting-ip")).toBe("203.0.113.9");
+    expect(clientKey("10.0.0.1, 198.51.100.7", "x-forwarded-for")).toBe("198.51.100.7");
+    expect(clientKey(undefined, "x-forwarded-for")).toBe("direct");
+  });
+});

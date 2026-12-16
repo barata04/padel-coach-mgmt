@@ -61,6 +61,7 @@ You need the accounts in `docs/specs/S4-deploy.md` §5.
   - **App down:** check `ssh deploy@<host> status`, then, as the admin user, `docker compose -f /srv/app/compose.prod.yaml ps` and `logs --tail 100 api proxy`.
   - **5xx rate:** the API's logs carry a `trace_id`; open that trace in Grafana (Explore → Tempo) to see the failing query or route.
   - **Disk above 80 %:** `df -h`; `docker system prune` frees old images. The database lives on the Volume (`/srv/pgdata`), which can be resized in the Hetzner console.
+  - **Jobs backing up:** set and match summaries (S6) run as pg-boss jobs in the API. Check the API's logs for `job failed` and `pg-boss error`; failed jobs retry with backoff up to 5 times. `select state, count(*) from pgboss.job group by 1` shows the queue. Summaries are derived from the event log, so a stuck job loses nothing: once the API is healthy, the next event of the match recomputes them.
   - **Backup missing:** see §3.
 - **Rotating a secret:** run `sops deploy/secrets/prod.env.sops`, open a pull request and merge it. The next deploy applies it.
 

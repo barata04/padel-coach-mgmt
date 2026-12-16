@@ -50,6 +50,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S5 — Live broadcast (delegated to Claude) | `specs/S5-live-broadcast.md` §5 (D1–D12); D1 recorded as ADR-026 | 2026-12-16 |
 | S5 — decisions while building (delegated to Claude) | `specs/S5-live-broadcast.md` §8 (B1–B11) | 2026-12-16 |
 | S6 — Milestone analytics (delegated to Claude) | `specs/S6-milestone-analytics.md` §5 (D1–D12); D1 adds `PointAnnotated` to the domain model | 2026-12-16 |
+| S6 — decisions while building (delegated to Claude) | `specs/S6-milestone-analytics.md` §8 (B1–B10) | 2026-12-16 |
 | S7 — AWS on-demand (delegated to Claude) | `specs/S7-aws-on-demand.md` §5 (D1–D12) | 2026-12-16 |
 | S8a/S8b — Tournaments (delegated to Claude) | `specs/S8-tournaments.md` §5 (D1–D14) | 2026-12-16 |
 | S9a/S9b — Deep analytics (delegated to Claude) | `specs/S9-deep-analytics.md` §5 (D1–D13); answers domain model Q1, Q3, Q4 | 2026-12-16 |

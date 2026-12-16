@@ -3,7 +3,13 @@
 // instance gives the same answer. Every message is read from the database, never from a
 // notification.
 import { metrics } from "@opentelemetry/api";
-import { type LiveMessage, type LiveSnapshot, liveSnapshot } from "@padel-coach-mgmt/contracts";
+import { setSummary } from "@padel-coach-mgmt/analytics";
+import {
+  type LiveMessage,
+  type LiveSetStats,
+  type LiveSnapshot,
+  liveSnapshot,
+} from "@padel-coach-mgmt/contracts";
 import { type Db, eventsAfter, isStillShared, type StreamMatch } from "@padel-coach-mgmt/db";
 import {
   apply,
@@ -50,6 +56,10 @@ export class MatchFeed {
   state: MatchState;
   lastSeq = 0;
   updatedAt: string | null = null;
+  /** Every event read, for the ended sets' numbers; this connection's only (S5 D5). */
+  private readonly events: MatchEvent[] = [];
+  /** Set stats, recomputed only when the number of ended sets changes (S6 D9). */
+  private stats: { key: string; value: readonly LiveSetStats[] } | null = null;
 
   constructor(readonly match: StreamMatch) {
     this.state = initialState(match.format);
@@ -65,7 +75,29 @@ export class MatchFeed {
       return false;
     }
     this.state = r.state;
+    this.events.push(payload as MatchEvent);
     return true;
+  }
+
+  /**
+   * Pair-level numbers of each ended set. Only an undo across a set end changes them, and that
+   * changes which sets have ended, so they're cached by that.
+   */
+  private setStats(): readonly LiveSetStats[] {
+    const ended = this.state.sets.flatMap((s, i) => (s.winner !== null ? [i] : []));
+    const key = ended.join(",");
+    if (this.stats?.key !== key) {
+      const value: LiveSetStats[] = [];
+      for (const i of ended) {
+        const s = setSummary(this.match.format, this.events, i);
+        value[i] = {
+          pointsWon: { A: s.pairs.A.pointsWon, B: s.pairs.B.pointsWon },
+          breaks: { A: s.pairs.A.breakPointsWon, B: s.pairs.B.breakPointsWon },
+        };
+      }
+      this.stats = { key, value };
+    }
+    return this.stats.value;
   }
 
   snapshot(): LiveSnapshot {
@@ -74,6 +106,7 @@ export class MatchFeed {
       scheduledAt: this.match.scheduledAt,
       lastSeq: this.lastSeq,
       updatedAt: this.updatedAt,
+      setStats: this.setStats(),
     });
   }
 

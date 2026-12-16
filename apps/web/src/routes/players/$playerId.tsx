@@ -14,7 +14,7 @@ import { PlayerDialog } from "@/components/players/PlayerDialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { db } from "@/db/db";
+import { db, type LocalPlayer } from "@/db/db";
 import { mergePlayer } from "@/db/repo";
 import { useCareer } from "@/hooks/useCareer";
 
@@ -28,7 +28,8 @@ function PlayerPage() {
   const id = useId();
   const career = useCareer();
   const [filters, setFilters] = useState<F>({});
-  const [editing, setEditing] = useState(false);
+  // A snapshot: the live player changes on every sync write, which would reset the open form.
+  const [editing, setEditing] = useState<LocalPlayer | null>(null);
   const [mergeInto, setMergeInto] = useState("");
   const [confirming, setConfirming] = useState(false);
   const facts = useMemo(
@@ -56,7 +57,7 @@ function PlayerPage() {
         title={player.displayName}
         back="/players"
         actions={
-          <Button variant="outline" className="rounded-full" onClick={() => setEditing(true)}>
+          <Button variant="outline" className="rounded-full" onClick={() => setEditing(player)}>
             <PencilIcon />
             {t("career.edit")}
           </Button>
@@ -167,7 +168,11 @@ function PlayerPage() {
           </>
         )}
       </main>
-      <PlayerDialog open={editing} onOpenChange={setEditing} player={player} />
+      <PlayerDialog
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        player={editing ?? undefined}
+      />
     </div>
   );
 }

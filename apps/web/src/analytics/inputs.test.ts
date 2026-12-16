@@ -3,14 +3,7 @@
 import { CLUB_STANDARD } from "@padel-coach-mgmt/scoring-engine";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AppDB } from "@/db/db";
-import {
-  addPlayer,
-  createMatch,
-  deleteMatch,
-  mergePlayer,
-  scorePoint,
-  startMatch,
-} from "@/db/repo";
+import { addPlayer, createMatch, mergePlayer, scorePoint, startMatch } from "@/db/repo";
 import { computeFacts } from "./career.worker";
 import { aliasesOf, careerInputs } from "./inputs";
 

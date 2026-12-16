@@ -15,7 +15,7 @@
 | **S4b — Observability & magic links** ✅ merged 2026-12-16 | OTel → Grafana Cloud, Faro, Telegram alerts as code, magic links via SES | Traces visible; an alert reaches Telegram | `specs/S4-deploy.md` (§7 S4b) |
 | **S5 — Live broadcast** ✅ merged 2026-12-16 | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | `specs/S5-live-broadcast.md` |
 | **S6 — Milestone analytics** ✅ merged 2026-12-16 | pg-boss jobs, set/match summary cards, L2 capture | Summary appears at the end of each set | `specs/S6-milestone-analytics.md` |
-| **S7 — AWS on-demand** | OpenTofu AWS env + up/down workflows with guardrails, demo seed, k6 load test | `aws-ondemand.yml up` → working app → `down` leaves nothing behind | `specs/S7-aws-on-demand.md` |
+| **S7 — AWS on-demand** ✅ merged 2026-12-16 | OpenTofu AWS env + up/down workflows with guardrails, demo seed, k6 load test | `aws-ondemand.yml up` → working app → `down` leaves nothing behind | `specs/S7-aws-on-demand.md` |
 | **S8a — Tournaments: groups & knockout** | Groups, round robin, knockout, standings, bracket, public tournament view | A club tournament run end-to-end | `specs/S8-tournaments.md` (§6 S8a) |
 | **S8b — Americano & Mexicano** | Rotating partners, `points_race` scoring, leaderboard | An 8-player Americano and Mexicano run end-to-end | `specs/S8-tournaments.md` (§6 S8b) |
 | **S9a — Coach mode** | L3 capture (shot, zone), derived receiver, court SVG heatmaps, serve & return stats | L3 scoring and tag mode work; heatmaps match fixtures | `specs/S9-deep-analytics.md` (§6 S9a) |

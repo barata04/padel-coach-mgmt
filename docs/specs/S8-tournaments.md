@@ -125,3 +125,20 @@ Already settled, and not reopened here:
 ### S8b
 1. An Americano and a Mexicano with 8 players and 3 or more rounds are run end to end, with live scoring of `points_race` matches and a correct leaderboard.
 2. The engine change is test-first, the S1 matrix stays green, and branch coverage stays at or above 95 %.
+
+## 7. Decisions made while building S8a (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Where draws are made | A pure package, `packages/tournaments` (no dependencies, like the scoring engine): snake seeding, round robins by the circle method (each round starts with a match that shares no pair with the last one of the round before), standard bracket order with byes for the top seeds, and qualifier seeds chosen so pairs from one group meet as late as possible (exhaustive for up to 8 groups). Property tests cover every field from 2 to 64. |
+| B2 | One document per tournament | §2 listed five tables. A tournament is stored as **one row with its draw as JSON** (entries, groups, fixtures and "winner of fixture X" sources), synced whole with last-write-wins like players (D2). A draw is small, always edited as a whole by one owner, and read whole by every screen; five tables would need a multi-table sync protocol for no gain. The contracts check the JSON against the package's `Draw` type. |
+| B3 | Linking matches | A match carries `tournamentId` and `fixtureId`, set when the fixture is started and never changed (no foreign key, since a device may sync the match before the tournament). The fixture's result is always read from its match (ADR-001). |
+| B4 | Results are derived | Knockout sides, standings, qualifiers, best of the next place and the champion are computed when read, from match outcomes and result-only scores. Nothing derived is stored, so an undo or a late sync can never leave a stale bracket. |
+| B5 | Locking a result | A fixture's result can't change once a fixture it feeds has a match or a result (§3). On the device, undo of such a match is refused with a notice, and its result-only score can't be edited or cleared. |
+| B6 | Walkovers | A withdrawn pair loses its unplayed fixtures 6-0 6-0 (D10). The score counts in standings, like a played match; played matches stand. |
+| B7 | Lots | The owner records a draw by lot for a group only when two pairs are tied on every other tie-break, by ordering them in a dialog. It is stored on the group (D4). Without one, the seeds decide. |
+| B8 | Public stream | D9 said the stream sends a small "changed" signal and the page refetches. It sends **the whole public view** instead (a few kB), debounced to one per second, so a change needs no extra request. A tournament's stream listens to `tournament_changes` (sent with every save and with each new fixture match) and to its matches' events. Turning sharing off sends `ended`. A new match of a shared tournament is shared in the same transaction. |
+| B9 | Changing the draw | Redraw and Swap are offered in the preview before the tournament is created. After that, only the court, the time, results and withdrawals change, which is narrower than §3 allows. Delete is offered while nothing has been played. |
+| B10 | Tournament list | The tab lists tournaments, most recently changed first, with format, pairs and venue; live fixtures are on each tournament's Fixtures tab and on the public page's "Live now" links, rather than first in the list. |
+| B11 | Rate limit and client key | The public tournament stream counts against the same live stream limits as match streams (S5 D7), with S7's client-address header. |

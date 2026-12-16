@@ -17,3 +17,13 @@ output "apply_role_arn" {
   description = "Set as the GitHub variable TOFU_APPLY_ROLE_ARN (production-infra Environment)."
   value       = aws_iam_role.tofu["apply"].arn
 }
+
+output "ondemand_role_arn" {
+  description = "Set as the GitHub variable AWS_ONDEMAND_ROLE_ARN (aws-ondemand Environment)."
+  value       = aws_iam_role.ondemand.arn
+}
+
+output "ondemand_boundary_arn" {
+  description = "Set as the GitHub variable AWS_ONDEMAND_BOUNDARY_ARN."
+  value       = aws_iam_policy.ondemand_boundary.arn
+}

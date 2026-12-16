@@ -25,3 +25,15 @@ variable "state_passphrase" {
     error_message = "Use a passphrase of at least 16 characters."
   }
 }
+
+variable "budget_email" {
+  description = "Where AWS Budgets alerts go (S7 D7). Kept out of the repository: pass it as TF_VAR_budget_email."
+  type        = string
+  sensitive   = true
+}
+
+variable "monthly_budget_usd" {
+  description = "The account's monthly budget in USD (S7 D7)."
+  type        = number
+  default     = 20
+}

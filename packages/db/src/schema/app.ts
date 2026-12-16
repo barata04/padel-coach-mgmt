@@ -7,6 +7,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -112,12 +113,48 @@ export const matches = pgTable(
     shareId: text("share_id").unique(),
     /** L1 (who won the point) or L2 (also how it ended), S6 D2. A UI choice: the log is the same. */
     captureLevel: text("capture_level").notNull().default("L1"),
+    /**
+     * The tournament fixture this match plays (S8a). No foreign key: a device may sync the match
+     * before the tournament, and both are owned by the same account.
+     */
+    tournamentId: text("tournament_id"),
+    fixtureId: text("fixture_id"),
     changeXid: changeXid(),
   },
   (t) => [
     index("matches_owner_idx").on(t.ownerId),
     index("matches_owner_change_idx").on(t.ownerId, t.changeXid, t.id),
+    index("matches_tournament_idx").on(t.tournamentId),
   ],
+);
+
+/**
+ * A tournament and its draw (S8a): one synced document, last write wins like players (S8 B2).
+ * Results are never stored: they come from the fixtures' matches, except result-only scores.
+ */
+export const tournaments = pgTable(
+  "tournaments",
+  {
+    id: text("id").primaryKey(),
+    ownerId: owner(),
+    name: text("name").notNull(),
+    format: text("format").notNull(),
+    matchFormat: jsonb("match_format").$type<MatchFormat>().notNull(),
+    startsOn: date("starts_on", { mode: "string" }),
+    endsOn: date("ends_on", { mode: "string" }),
+    venue: text("venue"),
+    courts: jsonb("courts").$type<string[]>().notNull(),
+    status: text("status").notNull(),
+    /** The contracts' TournamentDraw, validated on the way in. */
+    draw: jsonb("draw").$type<unknown>(),
+    /** The public link's id while shared (S8 D9); null when not shared. */
+    shareId: text("share_id").unique(),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+    deletedAt: ts("deleted_at"),
+    changeXid: changeXid(),
+  },
+  (t) => [index("tournaments_owner_change_idx").on(t.ownerId, t.changeXid, t.id)],
 );
 
 /** Append-only. `seq` is assigned by the server; `client_seq` is the device's position. */

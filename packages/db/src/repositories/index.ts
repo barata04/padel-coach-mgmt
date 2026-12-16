@@ -57,3 +57,16 @@ export {
   type SummaryRow,
   sqlExecutor,
 } from "./summaries.ts";
+export {
+  findSharedTournament,
+  getTournamentShare,
+  type SharedTournament,
+  saveTournament,
+  setTournamentShare,
+  sharedTournamentId,
+  type TournamentChange,
+  type TournamentInput,
+  type TournamentShareResult,
+  tournamentOfMatch,
+  tournamentsChangedSince,
+} from "./tournaments.ts";

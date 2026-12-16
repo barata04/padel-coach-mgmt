@@ -43,6 +43,13 @@
       "when": 1797423106167,
       "tag": "0005_match_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797425350644,
+      "tag": "0006_tournaments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,18 @@
 import type { MatchFormat } from "@padel-coach-mgmt/scoring-engine";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { matchEvents, matches, matchScorerLease, pairs, players } from "../schema/app.ts";
+import {
+  matchEvents,
+  matches,
+  matchScorerLease,
+  pairs,
+  players,
+  tournaments,
+} from "../schema/app.ts";
+
+/** 128 random bits, base64url: unguessable, and not derived from any id (ADR-026). */
+export const newShareId = () =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -15,6 +26,9 @@ export interface MatchInput {
   readonly court?: string | null;
   readonly scheduledAt?: string | null;
   readonly captureLevel?: string;
+  /** A tournament fixture's match (S8a): kept from creation, never changed after. */
+  readonly tournamentId?: string | null;
+  readonly fixtureId?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt?: string | null;
@@ -87,6 +101,13 @@ export async function saveMatch(
         .from(players)
         .where(and(eq(players.ownerId, ownerId), inArray(players.id, [...m.players])));
       if ((known[0]?.n ?? 0) !== 4) return { kind: "unknown_players" };
+      // A shared tournament's new match is shared too, so its fixture links to it (S8 D9).
+      const [tournament] = m.tournamentId
+        ? await tx
+            .select({ shareId: tournaments.shareId })
+            .from(tournaments)
+            .where(and(eq(tournaments.id, m.tournamentId), eq(tournaments.ownerId, ownerId)))
+        : [];
       await tx.insert(matches).values({
         id: m.id,
         ownerId,
@@ -97,6 +118,9 @@ export async function saveMatch(
         court: m.court ?? null,
         scheduledAt: m.scheduledAt ?? null,
         captureLevel: m.captureLevel ?? "L1",
+        tournamentId: m.tournamentId ?? null,
+        fixtureId: m.fixtureId ?? null,
+        shareId: tournament?.shareId ? newShareId() : null,
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
         deletedAt: m.deletedAt ?? null,
@@ -105,6 +129,10 @@ export async function saveMatch(
         .insert(matchScorerLease)
         .values({ matchId: m.id, deviceId, userId: ownerId, epoch: 1 });
       await notifyLease(tx, m.id, { deviceId, epoch: 1 });
+      if (m.tournamentId) {
+        const signal = JSON.stringify({ tournamentId: m.tournamentId });
+        await tx.execute(sql`select pg_notify('tournament_changes', ${signal})`);
+      }
       return { kind: "created", lease: { deviceId, epoch: 1 } };
     }
 

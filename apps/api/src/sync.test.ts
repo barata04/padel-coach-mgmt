@@ -268,6 +268,17 @@ run("sync API against Postgres", () => {
       })
       .toMatchObject({ fullName: "Bea Santos", level: 4.5, preferredSide: "drive", club: null });
 
+    // S9 D11: a merge alias syncs like any edit, and null unmerges.
+    const into = id("p");
+    const merged = { ...body, mergedInto: into, updatedAt: "2026-12-16T10:00:00.000Z" };
+    expect((await api.request("PUT", `/api/players/${pid}`, merged)).status).toBe(200);
+    await expect
+      .poll(async () => {
+        const r = await api.request("GET", "/api/players", undefined, { device: "device-2" });
+        return r.body.items.find((x: { id: string }) => x.id === pid)?.mergedInto;
+      })
+      .toBe(into);
+
     const bad = await api.request("PUT", `/api/players/${id("p")}`, { ...body, level: 4.3 });
     expect(bad).toMatchObject({ status: 400, body: { code: "INVALID_REQUEST" } });
   });

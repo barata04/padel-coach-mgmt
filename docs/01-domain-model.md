@@ -48,6 +48,7 @@ Event types (initial set):
 - `MatchStarted { servingPlayerId, sides }`
 - `PointPlayed { winner: A|B, outcome?: winner|unforced_error|forced_error|double_fault|ace, byPlayerId?, shotType?, zone?, rallyLength? }`
 - `PointVoided { targetEventId }` (undo)
+- `PointAnnotated { targetEventId, outcome, byPlayer? }`: L2 detail added after the point, never changing the score; the latest one wins (S6 D1)
 - `ServeOrderChanged` (set start only) / `SidesCorrected` (FIP Rule 5.3): manual corrections
 - `Timeout`, `Injury`, `Note { text }`
 - `MatchEnded { reason: retired | walkover | abandoned | time_limit }` (a normal finish is derived by the engine, not an event)

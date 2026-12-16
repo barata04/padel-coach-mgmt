@@ -11,9 +11,10 @@
 | **S3a — Server & single-device sync** ✅ merged 2026-12-15 | API + Postgres, passkey auth, players/pairs/matches, outbox sync from one device, lease recorded at first sync (ADR-024) | A match scored offline syncs exactly once when back online | `specs/S3-persistence-and-sync.md` (§6 S3a) |
 | **S3b — Takeover & second devices** ✅ merged 2026-12-15 | Explicit takeover, old-device notice, rejected-events review, pull onto another device | Takeover works between two devices without losing or merging events | `specs/S3-persistence-and-sync.md` (§6 S3b) |
 | **S3c — UI refresh (Courtside)** | The Courtside look from the owner's design session: tokens and fonts, tab bar / sidebar shell, Home, Matches, Match detail, New match, Players with profile data, Profile, dark scorer | Every current flow still works at all three viewports, in both themes and PT + EN, with the new screens and contrast tests green | `specs/S3c-ui-refresh.md` |
-| **S4 — Deploy for real** | OpenTofu Hetzner env, Caddy, release pipeline, WAL-G backups, OTel → Grafana Cloud | Prod reachable over HTTPS; restore test green; traces visible | _to write_ |
-| **S5 — Live broadcast** | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | _to write_ |
-| **S6 — Milestone analytics** | pg-boss jobs, set/match summary cards, L2 capture | Summary appears at the end of each set | _to write_ |
+| **S4a — Production, releases, backups** | OpenTofu Hetzner env, edge Caddy, release pipeline (sign, verify, rollout), WAL-G backups with a restore test | Prod reachable over HTTPS; restore test green | `specs/S4-deploy.md` (§7 S4a) |
+| **S4b — Observability & magic links** | OTel → Grafana Cloud, Faro, Telegram alerts as code, magic links via SES | Traces visible; an alert reaches Telegram | `specs/S4-deploy.md` (§7 S4b) |
+| **S5 — Live broadcast** | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | `specs/S5-live-broadcast.md` |
+| **S6 — Milestone analytics** | pg-boss jobs, set/match summary cards, L2 capture | Summary appears at the end of each set | `specs/S6-milestone-analytics.md` |
 | **S7 — AWS on-demand** | OpenTofu AWS env + up/down workflows with guardrails | `aws-ondemand.yml up` → working app → `down` leaves nothing behind | _to write_ |
 | **S8 — Tournaments** | Groups + knockout; then Americano/Mexicano | A club tournament run end-to-end | _to write_ |
 | **S9 — Deep analytics & coach mode** | L3 capture, court SVG heatmaps, player/pair trends, head-to-head | — | _to write_ |

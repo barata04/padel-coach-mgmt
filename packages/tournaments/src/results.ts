@@ -1,6 +1,7 @@
 // Reading a draw against results (S8 §2, §3): who plays each fixture, how it ended, the group
 // standings with the S8 D4 tie-breaks, and the champion. Nothing here is stored: it's derived
 // from the fixtures' matches (passed in as outcomes) and result-only scores, every time.
+import { type LeaderRow, leaderboard, roundsState } from "./social.ts";
 import type { Draw, Entry, Fixture, Outcome, Side, Source, TieBreak } from "./types.ts";
 
 /** A fixture's match: finished (its outcome), or started and not finished. */
@@ -49,7 +50,7 @@ export class Tournament {
       case "winner": {
         const f = this.fixtures.get(source.fixtureId);
         const o = f ? this.outcome(f) : null;
-        return f && o ? this.side(f, o.winner) : null;
+        return f && o?.winner ? this.side(f, o.winner) : null;
       }
       case "group":
         return this.groupComplete(source.groupId)
@@ -57,6 +58,8 @@ export class Tournament {
           : null;
       case "best":
         return this.bestOfPlace(source.place)?.[source.rank - 1] ?? null;
+      case "pair":
+        return null; // players, not entries: see sideNames()
     }
   }
 
@@ -90,7 +93,19 @@ export class Tournament {
   status(f: Fixture): FixtureStatus {
     if (this.outcome(f)) return "done";
     if (this.ctx.matches.get(f.id) === "live") return "live";
-    return this.side(f, "A") && this.side(f, "B") ? "ready" : "waiting";
+    return this.players(f, "A") && this.players(f, "B") ? "ready" : "waiting";
+  }
+
+  /** The two players on a side, once known: a social round's pair, or the entry's pair. */
+  players(f: Fixture, side: Side): readonly [string, string] | null {
+    const s = side === "A" ? f.a : f.b;
+    if (s.kind === "pair") return s.players;
+    return entryOf(this.draw, this.side(f, side))?.players ?? null;
+  }
+
+  /** Americano and Mexicano (S8b): the leaderboard, from the finished rounds only. */
+  leaderboard(): LeaderRow[] {
+    return leaderboard(this.draw, (f) => this.outcome(f));
   }
 
   groupFixtures(groupId: string): Fixture[] {
@@ -131,7 +146,7 @@ export class Tournament {
           ...r,
           played: r.played + 1,
           won: r.won + (o.winner === side ? 1 : 0),
-          lost: r.lost + (o.winner === side ? 0 : 1),
+          lost: r.lost + (o.winner && o.winner !== side ? 1 : 0),
           setsFor: r.setsFor + o.sets.filter((s) => mine(s) > theirs(s)).length,
           setsAgainst: r.setsAgainst + o.sets.filter((s) => theirs(s) > mine(s)).length,
           gamesFor: r.gamesFor + o.sets.reduce((n, s) => n + mine(s), 0),
@@ -149,7 +164,7 @@ export class Tournament {
       const b = this.side(f, "B");
       if (!((a === x && b === y) || (a === y && b === x))) continue;
       const o = this.outcome(f);
-      if (o) return o.winner === "A" ? a : b;
+      if (o?.winner) return o.winner === "A" ? a : b;
     }
     return null;
   }
@@ -223,6 +238,10 @@ export class Tournament {
 
   /** The tournament's winner, once its last fixture is decided. */
   champion(): string | null {
+    if (this.draw.social) {
+      const done = roundsState(this.draw, (f) => this.outcome(f)).finished;
+      return done ? (this.leaderboard()[0]?.playerId ?? null) : null;
+    }
     const last =
       this.draw.format === "round_robin"
         ? null
@@ -234,7 +253,7 @@ export class Tournament {
       return g && this.groupComplete(g.id) ? (this.standings(g.id)[0]?.entryId ?? null) : null;
     }
     const o = last ? this.outcome(last) : null;
-    return last && o ? this.side(last, o.winner) : null;
+    return last && o?.winner ? this.side(last, o.winner) : null;
   }
 
   /**
@@ -242,6 +261,11 @@ export class Tournament {
    * not once a fixture fed by it has a match or a result.
    */
   canChange(fixtureId: string): boolean {
+    // A Mexicano round decided the next one's pairs (S8 D13): locked once that is drawn.
+    const own = this.draw.fixtures.find((f) => f.id === fixtureId);
+    if (this.draw.format === "mexicano" && own?.stage === "round") {
+      return !this.draw.fixtures.some((f) => f.round > own.round);
+    }
     return !this.draw.fixtures.some(
       (f) =>
         [f.a, f.b].some((s) => s.kind === "winner" && s.fixtureId === fixtureId) &&
@@ -257,12 +281,14 @@ export function outcomeFromSets(
     readonly matchTieBreak: { readonly A: number; readonly B: number } | null;
     readonly winner: Side | null;
   }[],
-  winner: Side,
+  winner: Side | null,
+  /** A race's single score counts whatever its result (S8b). */
+  race = false,
 ): Outcome {
   return {
     winner,
     sets: sets
-      .filter((s) => s.winner !== null)
+      .filter((s) => race || s.winner !== null)
       .map((s) =>
         s.matchTieBreak ? (s.winner === "A" ? { A: 1, B: 0 } : { A: 0, B: 1 }) : { ...s.games },
       ),

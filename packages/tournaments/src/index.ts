@@ -19,6 +19,17 @@ export {
   Tournament,
 } from "./results.ts";
 export {
+  americanoRounds,
+  createSocialDraw,
+  drawNextRound,
+  firstRanking,
+  type LeaderRow,
+  leaderboard,
+  mexicanoRound,
+  roundsState,
+  type SocialOptions,
+} from "./social.ts";
+export {
   DEFAULT_TIE_BREAKS,
   type Draw,
   type Entry,
@@ -27,6 +38,9 @@ export {
   type Outcome,
   type ResultOnly,
   type Side,
+  SOCIAL_FORMATS,
+  type Social,
+  type SocialPlayer,
   type Source,
   type TieBreak,
   type TournamentFormat,

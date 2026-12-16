@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/root/go/pkg/mod \
       --output /usr/bin/caddy \
       --with github.com/caddy-dns/cloudflare@v0.2.4 \
       --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
-      --replace golang.org/x/net=golang.org/x/net@v0.62.0
+      --replace golang.org/x/net=golang.org/x/net@v0.65.0
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy

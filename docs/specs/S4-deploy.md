@@ -173,3 +173,19 @@ Delegated by the owner on 2026-12-16. Each is a recommendation the owner can ove
 4. Faro reports a test error from the production web app.
 5. The owner can sign in by magic link on a device without a passkey; other addresses get no email.
 6. Dashboards, alert rules and the contact point exist only as OpenTofu code.
+
+## 8. Decisions made while building S4a (Claude, for the owner, 2026-12-16)
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Postgres base image | `postgres:18-trixie` (Debian), not Alpine: WAL-G links against glibc. Same major version as development and CI (18). |
+| B2 | WAL-G and gosu | **Built from source** with the current Go toolchain (WAL-G v3.0.10 with libsodium, gosu 1.20). The released binaries carry Go standard-library CVEs that fail the Trivy gate, the same reason Caddy is rebuilt. |
+| B3 | A Trivy false positive | `.trivyignore` lists CVE-2021-38599 only: the source build's pseudo-version makes Trivy match a 2021 advisory fixed in WAL-G 1.1. Each entry carries its reason. |
+| B4 | S3 server in CI | **versitygw** (Apache-2.0) instead of MinIO, whose images are no longer published. The bucket is a folder on a volume. |
+| B5 | Zero-downtime API rollout | On SIGTERM the API **drains**: `/readyz` answers 503 for `SHUTDOWN_DRAIN_SECONDS` (4 s in production, 0 elsewhere) before it closes, and the proxy routes on `/readyz` every second to every container answering as `api` (Caddy's dynamic A upstreams). `deploy.sh` restarts `web` and `proxy` with `--no-deps`, so the edge never touches the API. |
+| B6 | Archiving without a bucket | `archive-wal` does nothing unless `WALG_ENABLED=1`, so local and CI stacks don't fill up with unarchived WAL. Production sets it, and backup-verify's 26-hour age check catches a stale archive. |
+| B7 | Bootstrap state | `infra/bootstrap` keeps its state locally, encrypted with a passphrase (OpenTofu state encryption), and the encrypted file is committed. Nothing else is applied from a laptop. |
+| B8 | First copy of deploy.sh | Written by cloud-init (the deploy key can only run that script); later releases replace it with `deploy.sh put deploy.sh`. |
+| B9 | Workflows before the accounts exist | `infra.yml`, the deploy job and `backup-verify.yml` are skipped until the owner sets their repository variables (runbook §1), so CI stays green while the code is merged ahead of the accounts. Images are still built, signed and pushed on every merge to `main`. |
+| B10 | The production smoke test | `deploy/test/stack-test.sh` runs `deploy.sh` itself against the four images under `compose.prod.yaml`, with Caddy's internal CA. It is a shell test, not Playwright: the app's own e2e suite already covers the browser. |
+| B11 | Unchanged images keep their digest | Image builds aren't reproducible, so a rebuild always gets a new digest and Compose would restart Postgres and the edge on every deploy. `release.yml` therefore tags each image with a **hash of its inputs** (its source folders, the shared packages and the root files) **plus the ISO week**. When that tag exists, the commit's tag points at the same manifest, so nothing restarts and the API rollout is skipped. Every image is still rebuilt, rescanned and re-signed weekly, to pick up base-image fixes. |
+| B12 | Faster health checks during starts | Compose overrides the images' health checks with `start_interval: 1s`, so `--wait` and the rollout don't wait 30 s per container. |

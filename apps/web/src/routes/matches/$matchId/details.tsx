@@ -9,6 +9,7 @@ import {
   PencilIcon,
   PlayIcon,
   RadioIcon,
+  TagIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -16,11 +17,15 @@ import { useTranslation } from "react-i18next";
 import { Chip, initialsOf, ListCard, PairBar } from "@/components/courtside/bits";
 import { DeleteMatchButton } from "@/components/DeleteMatchButton";
 import { ShareLiveDialog } from "@/components/live/ShareLiveDialog";
+import type { TagTarget } from "@/components/scoring/L2Strip";
+import { MatchStats } from "@/components/stats/MatchStats";
+import { TagPointDialog } from "@/components/stats/TagPointDialog";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
-import { exportMatch } from "@/db/repo";
+import { annotatePoint, exportMatch } from "@/db/repo";
 import { presetOf, setText } from "@/domain/format";
 import { type Description, describeMatch, type PointLog, pointLog } from "@/domain/insights";
+import { reportOf } from "@/domain/report";
 import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { type MatchView, useMatch } from "@/hooks/useMatch";
 import { shortDate, timeOf } from "@/lib/dates";
@@ -31,7 +36,7 @@ export const Route = createFileRoute("/matches/$matchId/details")({
   component: MatchDetail,
 });
 
-const TABS = ["summary", "points"] as const;
+const TABS = ["summary", "stats", "points"] as const;
 type Tab = (typeof TABS)[number];
 
 function MatchDetail() {
@@ -55,7 +60,7 @@ function MatchDetail() {
         <div
           role="tablist"
           aria-label={t("detail.sections")}
-          className="mx-auto grid w-full max-w-3xl grid-cols-2"
+          className="mx-auto grid w-full max-w-3xl grid-cols-3"
         >
           {TABS.map((id) => (
             <button
@@ -82,7 +87,11 @@ function MatchDetail() {
         aria-labelledby={`tab-${tab}`}
         className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 p-4"
       >
-        {tab === "summary" ? <Summary view={view} log={log} /> : <Points view={view} log={log} />}
+        {tab === "summary" && <Summary view={view} log={log} />}
+        {tab === "stats" && (
+          <MatchStats report={reportOf(view.match, view.events)} names={view.names} />
+        )}
+        {tab === "points" && <Points view={view} log={log} />}
         <Actions view={view} />
       </div>
     </div>
@@ -335,6 +344,10 @@ function Tile({ label, value, big }: { label: string; value: string; big?: boole
 
 function Points({ view, log }: { view: MatchView; log: PointLog }) {
   const { t } = useTranslation();
+  const [tagging, setTagging] = useState<TagTarget | null>(null);
+  // Each point's latest tag, from the engine's point records (S6 D1).
+  const records = new Map(view.replayed.points.map((p) => [p.eventId, p]));
+  const canTag = view.scoredHere;
   if (log.points.length === 0) {
     return (
       <p className="rounded-2xl border bg-card p-4 text-muted-foreground">{t("detail.noPoints")}</p>
@@ -385,6 +398,37 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
                         </span>
                       ))}
                     </span>
+                    {(() => {
+                      const record = records.get(p.eventId);
+                      const outcome = record?.detail?.outcome;
+                      const by = record?.detail?.byPlayer;
+                      return (
+                        <>
+                          {outcome && (
+                            <span className="rounded-md bg-lime/30 px-1.5 py-0.5 font-semibold text-[11px]">
+                              {t(`l2.outcome.${outcome}`)}
+                              {by ? ` · ${view.names[by]}` : ""}
+                            </span>
+                          )}
+                          {canTag && record && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t("l2.tagPoint", { n: record.index + 1 })}
+                              onClick={() =>
+                                setTagging({
+                                  eventId: record.eventId,
+                                  winner: record.winner,
+                                  server: record.server,
+                                })
+                              }
+                            >
+                              <TagIcon />
+                            </Button>
+                          )}
+                        </>
+                      );
+                    })()}
                     <span className="w-20 shrink-0 text-right font-bold font-display tabular-nums">
                       {p.games.A}-{p.games.B}
                       {p.points && (
@@ -400,6 +444,14 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
           </ListCard>
         </section>
       ))}
+      <TagPointDialog
+        target={tagging}
+        names={view.names}
+        onOpenChange={(o) => !o && setTagging(null)}
+        onSave={(outcome, byPlayer) => {
+          if (tagging) void annotatePoint(db, view.match.id, tagging.eventId, outcome, byPlayer);
+        }}
+      />
     </>
   );
 }

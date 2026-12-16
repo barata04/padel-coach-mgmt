@@ -261,6 +261,8 @@
     "redo": "Redo (while the bar shows)",
     "choose": "Choose the server, or who receives on a decisive point",
     "changeEnds": "Confirm change of ends",
+    "l2Outcome": "After a point (L2): winner, forced error, unforced error, ace, double fault",
+    "l2Player": "After a point (L2): the first or second player",
     "menu": "Match menu",
     "help": "This help"
   },
@@ -422,7 +424,8 @@
     "sections": "Match sections",
     "tabs": {
       "summary": "Summary",
-      "points": "Points"
+      "points": "Points",
+      "stats": "Stats"
     },
     "finalFor": "Final · {{duration}}",
     "final": "Final",
@@ -519,6 +522,64 @@
     "startsAt": "Starts at {{time}}",
     "lastUpdate": "Last update {{time}}",
     "revoked": "This live link was turned off by the organiser.",
-    "missing": "This live link doesn't exist or was turned off."
+    "missing": "This live link doesn't exist or was turned off.",
+    "setStats": "Sets",
+    "set": "Set",
+    "setN": "Set {{n}} · {{a}}–{{b}}",
+    "pointsWon": "Points won",
+    "breaks": "Breaks"
+  },
+  "l2": {
+    "title": "How did {{pair}} win the point?",
+    "whoTitle": "{{outcome}}: by whom?",
+    "skip": "Skip",
+    "outcome": {
+      "winner": "Winner",
+      "forced_error": "Forced error",
+      "unforced_error": "Unforced error",
+      "ace": "Ace",
+      "double_fault": "Double fault"
+    },
+    "switchToL2": "Record how points end (L2)",
+    "switchToL1": "Record winners only (L1)",
+    "tagTitle": "Tag this point",
+    "tagHint": "How did the point end?",
+    "tagPoint": "Tag point {{n}}",
+    "noPlayer": "Don't name a player",
+    "level": "Detail per point",
+    "levelL1": "Who won it (L1)",
+    "levelL2": "Also how it ended (L2)",
+    "levelHint": "L2 adds a strip after each point: winner, error, ace or double fault, and who. You can switch during the match."
+  },
+  "stats": {
+    "stat": "Statistic",
+    "match": "Match",
+    "scope": "Show statistics for",
+    "setTitle": "Set {{n}} · {{a}}–{{b}}",
+    "pointsWon": "Points won",
+    "servicePointsWon": "Points won on serve",
+    "gamesHeld": "Service games held",
+    "breaks": "Break points won",
+    "longestRun": "Longest run of points",
+    "decisiveWon": "Golden or Star points won",
+    "tieBreakPoints": "Tiebreak points won",
+    "topWinners": "Most winners",
+    "errors": "Errors",
+    "partlyTagged": "Detail from {{n}} of {{m}} points.",
+    "facts": "{{points}} points, {{deuce}} deuce games",
+    "minutes": "{{m}} min",
+    "shotsByPlayer": "How points ended, by player",
+    "shots": {
+      "winners": "W",
+      "forcedErrors": "FE",
+      "unforcedErrors": "UE",
+      "aces": "Aces",
+      "doubleFaults": "DF"
+    },
+    "momentum": "Momentum",
+    "momentumHint": "Points won by {{a}} minus points won by {{b}}, after each point. Dashed lines mark the end of a set.",
+    "momentumTable": "Show as a table",
+    "point": "Point",
+    "difference": "Difference"
   }
 }

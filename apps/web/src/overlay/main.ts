@@ -15,6 +15,7 @@ const WORDS: Record<"pt" | "en", Words> = {
     match: "Match point",
     set: "Set point",
     break: "Break point",
+    setLine: "Set {n}: points {pa}–{pb}, breaks {ba}–{bb}",
   },
   pt: {
     live: "Em direto",
@@ -26,6 +27,7 @@ const WORDS: Record<"pt" | "en", Words> = {
     match: "Match point",
     set: "Set point",
     break: "Break point",
+    setLine: "Set {n}: pontos {pa}–{pb}, breaks {ba}–{bb}",
   },
 };
 

@@ -130,6 +130,7 @@ function fromServer(m: PulledMatch): LocalMatch {
     ...(m.venue ? { venue: m.venue } : {}),
     ...(m.court ? { court: m.court } : {}),
     ...(m.scheduledAt ? { scheduledAt: m.scheduledAt } : {}),
+    ...(m.captureLevel === "L2" ? { captureLevel: "L2" as const } : {}),
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
     ...(m.deletedAt ? { deletedAt: m.deletedAt } : {}),
@@ -158,6 +159,7 @@ async function applyMatches(db: AppDB, device: string, items: readonly PulledMat
         venue: _v,
         court: _c,
         scheduledAt: _s,
+        captureLevel: _l,
         ...keep
       } = local;
       await db.matches.put({ ...keep, ...fromServer(m) });

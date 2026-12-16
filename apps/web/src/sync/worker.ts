@@ -98,6 +98,7 @@ async function syncMatch(db: AppDB, api: ApiCall, device: string, m: LocalMatch)
       venue: m.venue,
       court: m.court,
       scheduledAt: m.scheduledAt,
+      captureLevel: m.captureLevel ?? "L1",
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
       deletedAt: m.deletedAt ?? null,

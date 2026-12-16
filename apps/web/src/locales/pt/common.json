@@ -261,6 +261,8 @@
     "redo": "Refazer (enquanto a barra está visível)",
     "choose": "Escolher quem serve, ou quem recebe num ponto decisivo",
     "changeEnds": "Confirmar mudança de campo",
+    "l2Outcome": "Depois de um ponto (L2): winner, erro forçado, erro não forçado, ás, dupla falta",
+    "l2Player": "Depois de um ponto (L2): o primeiro ou o segundo jogador",
     "menu": "Menu do jogo",
     "help": "Esta ajuda"
   },
@@ -422,7 +424,8 @@
     "sections": "Secções do jogo",
     "tabs": {
       "summary": "Resumo",
-      "points": "Pontos"
+      "points": "Pontos",
+      "stats": "Estatísticas"
     },
     "finalFor": "Final · {{duration}}",
     "final": "Final",
@@ -519,6 +522,64 @@
     "startsAt": "Começa às {{time}}",
     "lastUpdate": "Última atualização {{time}}",
     "revoked": "O organizador desligou esta ligação em direto.",
-    "missing": "Esta ligação em direto não existe ou foi desligada."
+    "missing": "Esta ligação em direto não existe ou foi desligada.",
+    "setStats": "Sets",
+    "set": "Set",
+    "setN": "Set {{n}} · {{a}}–{{b}}",
+    "pointsWon": "Pontos ganhos",
+    "breaks": "Breaks"
+  },
+  "l2": {
+    "title": "Como ganhou o ponto a {{pair}}?",
+    "whoTitle": "{{outcome}}: de quem?",
+    "skip": "Saltar",
+    "outcome": {
+      "winner": "Winner",
+      "forced_error": "Erro forçado",
+      "unforced_error": "Erro não forçado",
+      "ace": "Ás",
+      "double_fault": "Dupla falta"
+    },
+    "switchToL2": "Registar como acabam os pontos (L2)",
+    "switchToL1": "Registar só quem ganha (L1)",
+    "tagTitle": "Marcar este ponto",
+    "tagHint": "Como acabou o ponto?",
+    "tagPoint": "Marcar o ponto {{n}}",
+    "noPlayer": "Não indicar jogador",
+    "level": "Detalhe por ponto",
+    "levelL1": "Quem ganhou (L1)",
+    "levelL2": "Também como acabou (L2)",
+    "levelHint": "O L2 mostra uma faixa depois de cada ponto: winner, erro, ás ou dupla falta, e de quem. Pode mudar durante o jogo."
+  },
+  "stats": {
+    "stat": "Estatística",
+    "match": "Jogo",
+    "scope": "Mostrar estatísticas de",
+    "setTitle": "Set {{n}} · {{a}}–{{b}}",
+    "pointsWon": "Pontos ganhos",
+    "servicePointsWon": "Pontos ganhos no serviço",
+    "gamesHeld": "Jogos de serviço ganhos",
+    "breaks": "Break points convertidos",
+    "longestRun": "Maior série de pontos",
+    "decisiveWon": "Pontos de ouro ou Star Points ganhos",
+    "tieBreakPoints": "Pontos de tie-break ganhos",
+    "topWinners": "Mais winners",
+    "errors": "Erros",
+    "partlyTagged": "Detalhe de {{n}} de {{m}} pontos.",
+    "facts": "{{points}} pontos, {{deuce}} jogos com iguais",
+    "minutes": "{{m}} min",
+    "shotsByPlayer": "Como acabaram os pontos, por jogador",
+    "shots": {
+      "winners": "W",
+      "forcedErrors": "EF",
+      "unforcedErrors": "ENF",
+      "aces": "Ases",
+      "doubleFaults": "DF"
+    },
+    "momentum": "Momento do jogo",
+    "momentumHint": "Pontos ganhos por {{a}} menos pontos ganhos por {{b}}, depois de cada ponto. As linhas tracejadas marcam o fim de cada set.",
+    "momentumTable": "Mostrar como tabela",
+    "point": "Ponto",
+    "difference": "Diferença"
   }
 }

@@ -1,6 +1,7 @@
 // All reads and writes of the local database. Every event is checked by the scoring engine
 // before it is appended, so a stored log always replays (S2 §5.4).
 import {
+  type CaptureLevel,
   MATCH_EXPORT_KIND,
   MatchExportV1,
   type MatchRecord,
@@ -14,12 +15,14 @@ import {
   type Milestone,
   type PlayerRef,
   type PointDetail,
+  type PointOutcomeKind,
   replay,
   type Side,
   type Team,
 } from "@padel-coach-mgmt/scoring-engine";
 import { newId } from "@/domain/ids";
 import { initialServeOrder, latestUndoable, replayStored, statusOf } from "@/domain/match";
+import { reportOf } from "@/domain/report";
 import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "./db";
 
 /** The engine refused an event; nothing was written. */
@@ -171,6 +174,15 @@ export async function updateMatch(db: AppDB, id: string, input: MatchInput): Pro
   });
 }
 
+/** L1 or L2 capture (S6 D2): a UI choice, so it can change at any time, also mid-match. */
+export async function setCaptureLevel(db: AppDB, id: string, level: CaptureLevel): Promise<void> {
+  await db.transaction("rw", db.matches, async () => {
+    const m = await db.matches.get(id);
+    if (!m || (m.captureLevel ?? "L1") === level) return;
+    await db.matches.update(id, { captureLevel: level, updatedAt: nextVersion(m.updatedAt) });
+  });
+}
+
 /**
  * Scheduled and finished matches can be deleted; a live one can't. A match the server has seen
  * is soft-deleted, so the delete syncs (S3 D8); one it never saw is removed outright.
@@ -267,6 +279,23 @@ export function scorePoint(
   });
 }
 
+/** Tags a point with how it ended (S6 D1); the latest tag of a point wins. */
+export function annotatePoint(
+  db: AppDB,
+  matchId: string,
+  targetEventId: string,
+  outcome: PointOutcomeKind,
+  byPlayer?: PlayerRef,
+): Promise<Appended> {
+  return append(db, matchId, {
+    type: "PointAnnotated",
+    id: newId(),
+    targetEventId,
+    outcome,
+    ...(byPlayer ? { byPlayer } : {}),
+  });
+}
+
 export function chooseServer(db: AppDB, matchId: string, player: PlayerRef): Promise<Appended> {
   return append(db, matchId, { type: "ServerChosen", id: newId(), player });
 }
@@ -320,13 +349,15 @@ export async function exportMatch(db: AppDB, matchId: string): Promise<MatchExpo
       serverLastSeq,
       ...record
     } = match;
+    const events = (await eventsOf(db, matchId)).map(({ sync, serverSeq, rejection, ...e }) => e);
     return {
       kind: MATCH_EXPORT_KIND,
       version: 1,
       exportedAt: nowIso(),
       match: record,
       players: players.map(({ updatedAt, deletedAt, uploadedVersion, ...p }): Player => p),
-      events: (await eventsOf(db, matchId)).map(({ sync, serverSeq, rejection, ...e }) => e),
+      events,
+      summaries: reportOf(record, events),
     };
   });
 }

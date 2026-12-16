@@ -22,6 +22,28 @@ export interface Words {
   readonly match: string;
   readonly set: string;
   readonly break: string;
+  /** "{n}", "{pa}", "{pb}", "{ba}" and "{bb}" are filled in (S6 D9). */
+  readonly setLine: string;
+}
+
+/**
+ * The bar's line about the set just ended: pair-level points and breaks (S6 D9), shown until
+ * the first game of the next set is won, and at the end of the match.
+ */
+export function setLine(s: Snap, w: Words): string | null {
+  const live = s.status === "live";
+  if (live && s.games.A + s.games.B > 0) return null;
+  if (s.status === "scheduled") return null;
+  const ended = live ? s.sets.slice(0, -1) : s.sets;
+  const i = ended.length - 1;
+  const stats = ended[i]?.stats;
+  if (!stats) return null;
+  return w.setLine
+    .replace("{n}", String(i + 1))
+    .replace("{pa}", String(stats.pointsWon.A))
+    .replace("{pb}", String(stats.pointsWon.B))
+    .replace("{ba}", String(stats.breaks.A))
+    .replace("{bb}", String(stats.breaks.B));
 }
 
 /** Reads the overlay link's options; anything unknown falls back to the default. */
@@ -92,6 +114,12 @@ export function render(
     : "";
   foot.append(el("span", "", status));
   if (badge) foot.append(el("span", "badge", badge));
+  const line = o.layout === "bar" ? setLine(s, w) : null;
+  if (line) {
+    const e = el("span", "stats", line);
+    e.dataset.testid = "set-stats";
+    foot.append(e);
+  }
   if (conn.offline) {
     const c = el("span", "conn");
     c.dataset.testid = "offline";

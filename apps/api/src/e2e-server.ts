@@ -29,6 +29,7 @@ await migrateDatabase(database.db);
 
 const env: Env = {
   PORT: port,
+  SHUTDOWN_DRAIN_SECONDS: 0,
   DATABASE_URL: url.toString(),
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456",
   OWNER_EMAIL: "owner@e2e.test",

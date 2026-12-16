@@ -18,15 +18,22 @@ if (setupToken) {
   log("warn", "owner setup required", { setupToken, path: "/setup", expiresInMinutes: 60 });
 }
 
+let draining = false;
 const server = serve(
-  { fetch: createApp({ db: database.db, auth, env }).fetch, port: env.PORT },
+  {
+    fetch: createApp({ db: database.db, auth, env, draining: () => draining }).fetch,
+    port: env.PORT,
+  },
   (info) => {
     log("info", "api listening", { port: info.port });
   },
 );
 
-function shutdown(signal: string) {
-  log("info", "shutting down", { signal });
+async function shutdown(signal: string) {
+  if (draining) return;
+  draining = true;
+  log("info", "shutting down", { signal, drainSeconds: env.SHUTDOWN_DRAIN_SECONDS });
+  await new Promise((r) => setTimeout(r, env.SHUTDOWN_DRAIN_SECONDS * 1000));
   server.close(async (err) => {
     await database.close();
     if (err) {
@@ -37,5 +44,5 @@ function shutdown(signal: string) {
   });
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

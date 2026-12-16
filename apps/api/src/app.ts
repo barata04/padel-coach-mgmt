@@ -9,6 +9,8 @@ export interface AppDeps {
   readonly db: Db;
   readonly auth: Auth;
   readonly env: Env;
+  /** True once the process is shutting down: readiness fails so the proxy stops routing here. */
+  readonly draining?: () => boolean;
 }
 
 /**
@@ -23,6 +25,7 @@ export function createApp(deps?: AppDeps) {
 
   // Readiness: the database answers.
   app.get("/readyz", async (c) => {
+    if (deps?.draining?.()) return c.json({ status: "draining" }, 503);
     if (!deps) return c.json<HealthResponse>({ status: "ok" });
     try {
       await ping(deps.db);

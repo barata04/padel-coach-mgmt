@@ -103,7 +103,8 @@ describe("sync worker (ADR-004)", () => {
     expect(await syncOnce(db, server.api)).toBe("offline");
     server.status = "signed_out";
     expect(await syncOnce(db, server.api)).toBe("unauthenticated");
-    expect(await outboxCounts(db)).toEqual({ pending: 3, rejected: 0 });
+    // 3 events, and the match and its 4 players not uploaded yet.
+    expect(await outboxCounts(db)).toEqual({ pending: 8, rejected: 0 });
     server.status = "up";
     expect(await syncOnce(db, server.api)).toBe("done");
     expect(serverIds(m.id)).toHaveLength(3);
@@ -181,6 +182,17 @@ describe("sync worker (ADR-004)", () => {
     expect(after?.uploadedVersion).not.toBe(after?.updatedAt);
     await syncOnce(db, server.api);
     expect(server.players.get(p.id)?.displayName).toBe("Ana R");
+  });
+
+  it("counts a player edited since its upload as a pending change (S3c)", async () => {
+    const p = await addPlayer(db, "Ana");
+    expect(await outboxCounts(db)).toEqual({ pending: 1, rejected: 0 });
+    await syncOnce(db, server.api);
+    expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 0 });
+    await updatePlayer(db, p.id, { displayName: "Ana", isGuest: false, level: 4 });
+    expect(await outboxCounts(db)).toEqual({ pending: 1, rejected: 0 });
+    await syncOnce(db, server.api);
+    expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 0 });
   });
 
   it("names the device in every request", async () => {

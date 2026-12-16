@@ -40,6 +40,16 @@ export const SINGLE_SET: MatchFormat = {
   finalSet: { kind: "standard" },
 };
 
+/**
+ * A points race to `totalPoints` (S8 D11): 16, 21, 24 or 32 are the common club totals; 21 is
+ * the default. Not a preset of the match form: races are for Americano and Mexicano rounds.
+ */
+export function raceFormat(totalPoints = 21, servesPerTurn = 4): MatchFormat {
+  return { ...SINGLE_SET, race: { totalPoints, servesPerTurn } };
+}
+
+export const RACE_TOTALS = [16, 21, 24, 32] as const;
+
 export const PRESETS = {
   FIP_PRO_2026,
   CLUB_STANDARD,

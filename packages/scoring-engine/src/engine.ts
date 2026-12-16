@@ -14,6 +14,7 @@ import type {
   PlayerRef,
   PointRecord,
   PressureFlags,
+  RaceFormat,
   ReplayOutput,
   Result,
   ServeOrder,
@@ -79,7 +80,7 @@ function computeServer(s: MatchState): MatchState["server"] {
  * or before point 1 or 2 of a match tiebreak. A regular set's tiebreak has none.
  */
 function choiceWindowOpen(s: MatchState): boolean {
-  if (s.status !== "in_progress" || s.sets.length === 0) return false;
+  if (s.status !== "in_progress" || s.sets.length === 0 || s.format.race) return false;
   const points = s.game.pointsA + s.game.pointsB;
   if (s.isMatchTieBreak) return points <= 1;
   const { games } = currentSet(s);
@@ -133,6 +134,7 @@ interface PointOutcome {
 
 /** Applies a won point to an in-progress state. Does not touch flags, log or pointCount. */
 function playPoint(s: MatchState, winner: Team): PointOutcome {
+  if (s.format.race) return racePoint(s, s.format.race, winner);
   const f = s.format;
   const setIndex = currentSetIndex(s);
   const set = currentSet(s);
@@ -215,6 +217,42 @@ function playPoint(s: MatchState, winner: Team): PointOutcome {
     1,
   );
   return { state, milestones, gameWon: true, setWon: false, matchWon: false };
+}
+
+/**
+ * A point of a race (S8 D11): one more for the winner's pair; the serve passes after every
+ * `servesPerTurn` points; the match ends when `totalPoints` have been played, level or not.
+ */
+function racePoint(s: MatchState, race: RaceFormat, winner: Team): PointOutcome {
+  const set = currentSet(s);
+  const games = plus(set.games, winner);
+  const played = games.A + games.B;
+  if (played >= race.totalPoints) {
+    const won: Team | null = games.A === games.B ? null : games.A > games.B ? "A" : "B";
+    const milestones: Milestone[] = won ? [{ type: "MatchWon", team: won, reason: "played" }] : [];
+    const done: MatchState = {
+      ...s,
+      sets: replaceLast(s.sets, { ...set, games, winner: won }),
+      setsWon: won ? plus(s.setsWon, won) : s.setsWon,
+      status: "finished",
+      winner: won,
+      endReason: "played",
+    };
+    return { state: done, milestones, gameWon: false, setWon: false, matchWon: won === winner };
+  }
+  const turnOver = played % race.servesPerTurn === 0;
+  const next: MatchState = {
+    ...s,
+    sets: replaceLast(s.sets, { ...set, games }),
+    engine: turnOver ? { ...s.engine, serverIndex: s.engine.serverIndex + 1 } : s.engine,
+  };
+  return {
+    state: withGame(next, ZERO),
+    milestones: [],
+    gameWon: false,
+    setWon: false,
+    matchWon: false,
+  };
 }
 
 /** Sets the current game score (points + display) and the server for the next point. */
@@ -400,7 +438,9 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
         return fail("INVALID_SERVE_ORDER", e.id, "Serve order must alternate teams, no duplicates");
       }
       const matchTieBreak =
-        isDecidingSet(s.format, ZERO) && s.format.finalSet.kind === "match_tiebreak";
+        !s.format.race &&
+        isDecidingSet(s.format, ZERO) &&
+        s.format.finalSet.kind === "match_tiebreak";
       const started: MatchState = {
         ...s,
         status: "in_progress",

@@ -7,6 +7,7 @@ export {
   type LiveMeta,
   LivePressure,
   LiveSet,
+  type LiveSetStats,
   LiveSnapshot,
   liveSnapshot,
   ShareRequest,

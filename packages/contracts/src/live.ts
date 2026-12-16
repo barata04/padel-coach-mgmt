@@ -15,7 +15,10 @@ export const LiveSet = z.object({
   tieBreak: TeamNum.nullable(),
   matchTieBreak: z.boolean(),
   winner: TeamSide.nullable(),
+  /** Pair-level numbers of an ended set (S6 D9); never per player. Absent while it's played. */
+  stats: z.object({ pointsWon: TeamNum, breaks: TeamNum }).optional(),
 });
+export type LiveSetStats = NonNullable<z.infer<typeof LiveSet>["stats"]>;
 
 export const LivePressure = z.object({
   /** The biggest thing on the next point, as the scorer's status line shows it. */
@@ -79,6 +82,8 @@ export interface LiveMeta {
   readonly scheduledAt: string | null;
   readonly lastSeq: number;
   readonly updatedAt: string | null;
+  /** Each ended set's pair-level numbers, by set index (S6 D9). */
+  readonly setStats?: readonly (LiveSetStats | null | undefined)[];
 }
 
 function pressureOf(state: MatchState): z.infer<typeof LivePressure> {
@@ -116,13 +121,17 @@ export function liveSnapshot(state: MatchState, meta: LiveMeta): LiveSnapshot {
           ? "live"
           : "finished",
     pairs: { A: meta.pairs.A, B: meta.pairs.B },
-    sets: state.sets.map((s) => ({
-      A: s.matchTieBreak ? s.matchTieBreak.A : s.games.A,
-      B: s.matchTieBreak ? s.matchTieBreak.B : s.games.B,
-      tieBreak: s.matchTieBreak ?? s.tieBreak,
-      matchTieBreak: s.matchTieBreak !== null,
-      winner: s.winner,
-    })),
+    sets: state.sets.map((s, i) => {
+      const stats = s.winner !== null ? meta.setStats?.[i] : null;
+      return {
+        A: s.matchTieBreak ? s.matchTieBreak.A : s.games.A,
+        B: s.matchTieBreak ? s.matchTieBreak.B : s.games.B,
+        tieBreak: s.matchTieBreak ?? s.tieBreak,
+        matchTieBreak: s.matchTieBreak !== null,
+        winner: s.winner,
+        ...(stats ? { stats } : {}),
+      };
+    }),
     setsWon: { A: state.setsWon.A, B: state.setsWon.B },
     games: { A: current?.games.A ?? 0, B: current?.games.B ?? 0 },
     points: { A: state.game.display.A, B: state.game.display.B },

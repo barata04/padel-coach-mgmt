@@ -89,6 +89,18 @@ describe("liveSnapshot", () => {
     expect(stb.sets[2]).toMatchObject({ matchTieBreak: true, A: 2, B: 1 });
   });
 
+  it("puts pair-level stats on ended sets only (S6 D9)", () => {
+    const sets: MatchEvent[] = [];
+    for (let i = 0; i < 6; i++) sets.push(...game("A"));
+    const r = replay(CLUB_STANDARD, [start, ...sets, ...points("A")]);
+    if (!r.ok) throw new Error(r.error.code);
+    const stats = { pointsWon: { A: 24, B: 0 }, breaks: { A: 3, B: 0 } };
+    const s = liveSnapshot(r.state, { ...META, setStats: [stats, stats] });
+    expect(s.sets[0]?.stats).toEqual(stats);
+    expect(s.sets[1]?.stats).toBeUndefined();
+    expect(LiveSnapshot.parse(s)).toEqual(s);
+  });
+
   it("reverts an undone point", () => {
     const last = point("A");
     const before = snap(CLUB_STANDARD, [start, ...points("AB")]);

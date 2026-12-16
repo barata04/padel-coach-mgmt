@@ -203,3 +203,47 @@ resource "aws_iam_role_policy" "state_access" {
   role     = each.value.id
   policy   = data.aws_iam_policy_document.state_access[each.key].json
 }
+
+# S4b: what envs/prod-hetzner manages in AWS itself, the SES domain and its SMTP user (S4 D16).
+# Plans read; applies also write, and IAM writes are limited to the app's own users.
+data "aws_iam_policy_document" "email" {
+  for_each = toset(["plan", "apply"])
+  statement {
+    sid = "ReadEmail"
+    actions = [
+      "ses:GetAccount", "ses:GetEmailIdentity", "ses:ListEmailIdentities", "ses:ListTagsForResource",
+      "iam:GetUser", "iam:GetUserPolicy", "iam:ListUserPolicies", "iam:ListAttachedUserPolicies",
+      "iam:ListAccessKeys", "iam:ListGroupsForUser",
+    ]
+    resources = ["*"]
+  }
+  dynamic "statement" {
+    for_each = each.key == "apply" ? [1] : []
+    content {
+      sid = "WriteSes"
+      actions = [
+        "ses:CreateEmailIdentity", "ses:DeleteEmailIdentity", "ses:PutEmailIdentityDkimAttributes",
+        "ses:PutEmailIdentityMailFromAttributes", "ses:TagResource", "ses:UntagResource",
+      ]
+      resources = ["*"]
+    }
+  }
+  dynamic "statement" {
+    for_each = each.key == "apply" ? [1] : []
+    content {
+      sid = "WriteSmtpUser"
+      actions = [
+        "iam:CreateUser", "iam:DeleteUser", "iam:TagUser", "iam:UntagUser", "iam:PutUserPolicy",
+        "iam:DeleteUserPolicy", "iam:CreateAccessKey", "iam:DeleteAccessKey",
+      ]
+      resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/padel-*"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "email" {
+  for_each = aws_iam_role.tofu
+  name     = "tofu-email"
+  role     = each.value.id
+  policy   = data.aws_iam_policy_document.email[each.key].json
+}

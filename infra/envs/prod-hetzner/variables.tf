@@ -57,3 +57,69 @@ variable "objstore_secret_key" {
   type        = string
   sensitive   = true
 }
+
+# S4b (S4 §5 item 6). Both parts stay off until their accounts exist.
+variable "enable_observability" {
+  description = "Create the Grafana Cloud checks, alerts, dashboard and Faro app."
+  type        = bool
+  default     = false
+}
+
+variable "enable_email" {
+  description = "Create the SES sending domain and SMTP credentials for magic links."
+  type        = bool
+  default     = false
+}
+
+variable "grafana_url" {
+  description = "The Grafana Cloud stack's URL, e.g. https://padel.grafana.net."
+  type        = string
+  default     = ""
+}
+
+variable "grafana_stack_id" {
+  description = "The Grafana Cloud stack's numeric id."
+  type        = number
+  default     = 0
+}
+
+variable "grafana_sm_url" {
+  description = "The Synthetic Monitoring API URL for the stack's region."
+  type        = string
+  default     = ""
+}
+
+variable "grafana_auth" {
+  description = "A Grafana service account token (Admin) for the stack."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "grafana_sm_token" {
+  description = "The Synthetic Monitoring access token."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "grafana_cloud_token" {
+  description = "A Grafana Cloud access policy token with the Frontend Observability scopes."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "telegram_bot_token" {
+  description = "The alert bot's token, from BotFather."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "telegram_chat_id" {
+  description = "The chat that receives alerts."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

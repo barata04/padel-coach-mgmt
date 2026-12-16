@@ -57,6 +57,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S8a/S8b — Tournaments (delegated to Claude) | `specs/S8-tournaments.md` §5 (D1–D14) | 2026-12-16 |
 | S8b — decisions while building (delegated to Claude) | `specs/S8-tournaments.md` §8 (C1–C10); C1 adds an optional `race` to `MatchFormat` | 2026-12-16 |
 | S9a/S9b — Deep analytics (delegated to Claude) | `specs/S9-deep-analytics.md` §5 (D1–D13); answers domain model Q1, Q3, Q4 | 2026-12-16 |
+| S9a — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §7 (B1–B10); B1 states the receiver rule | 2026-12-16 |
 
 ## Template
 

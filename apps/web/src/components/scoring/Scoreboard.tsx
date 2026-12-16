@@ -1,5 +1,6 @@
 // The scorer's scoreboard, dark in every theme (S3c D1): each pair's colour bar, names with the
-// server dot, the games of each set and the current point, lime for the pair ahead.
+// server dot, the games of each set and the current point, lime for the pair ahead. A points
+// race (S8 D11) shows each pair's points and "12 – 9 · 21 to play" instead of games and sets.
 import type { MatchState, PlayerRef, Team } from "@padel-coach-mgmt/scoring-engine";
 import { useTranslation } from "react-i18next";
 import { pairOf, teamOf } from "@/domain/match";
@@ -19,7 +20,9 @@ export function Scoreboard({
 }) {
   const { t } = useTranslation();
   const serving = state.status === "in_progress" ? state.server : null;
-  const { pointsA, pointsB } = state.game;
+  const race = state.format.race;
+  const raceScore = state.sets[0]?.games ?? { A: 0, B: 0 };
+  const { pointsA, pointsB } = race ? { pointsA: raceScore.A, pointsB: raceScore.B } : state.game;
   const ahead: Team | null = pointsA > pointsB ? "A" : pointsB > pointsA ? "B" : null;
   return (
     <section
@@ -70,19 +73,20 @@ export function Scoreboard({
                   </div>
                 </div>
               </th>
-              {state.sets.map((set, i) => (
-                <td
-                  // biome-ignore lint/suspicious/noArrayIndexKey: sets are positional
-                  key={i}
-                  data-testid={`set-${i}-${team}`}
-                  className={cn(
-                    "w-8 min-w-8 text-center font-bold font-display text-[22px] tabular-nums [@media(max-height:500px)]:text-lg",
-                    set.winner && set.winner !== team && "font-medium text-night-muted",
-                  )}
-                >
-                  {set.matchTieBreak ? set.matchTieBreak[team] : set.games[team]}
-                </td>
-              ))}
+              {!race &&
+                state.sets.map((set, i) => (
+                  <td
+                    // biome-ignore lint/suspicious/noArrayIndexKey: sets are positional
+                    key={i}
+                    data-testid={`set-${i}-${team}`}
+                    className={cn(
+                      "w-8 min-w-8 text-center font-bold font-display text-[22px] tabular-nums [@media(max-height:500px)]:text-lg",
+                      set.winner && set.winner !== team && "font-medium text-night-muted",
+                    )}
+                  >
+                    {set.matchTieBreak ? set.matchTieBreak[team] : set.games[team]}
+                  </td>
+                ))}
               <td className="w-16 min-w-16 pl-2">
                 <span
                   data-testid={`points-${team}`}
@@ -91,7 +95,11 @@ export function Scoreboard({
                     ahead === team && "text-lime",
                   )}
                 >
-                  {state.status === "finished" ? "" : state.game.display[team]}
+                  {race
+                    ? raceScore[team]
+                    : state.status === "finished"
+                      ? ""
+                      : state.game.display[team]}
                 </span>
               </td>
             </tr>
@@ -135,8 +143,17 @@ function StatusLine({
   const setNo = Math.max(1, state.sets.length);
   return (
     <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
-      <span className="font-semibold text-night-muted text-xs uppercase tracking-wider">
-        {t("score.setN", { n: setNo })}
+      <span
+        className="font-semibold text-night-muted text-xs uppercase tracking-wider"
+        data-testid={state.format.race ? "race-line" : undefined}
+      >
+        {state.format.race
+          ? t("score.raceLine", {
+              a: state.sets[0]?.games.A ?? 0,
+              b: state.sets[0]?.games.B ?? 0,
+              total: state.format.race.totalPoints,
+            })
+          : t("score.setN", { n: setNo })}
         {place ? ` · ${place}` : ""}
       </span>
       {live && state.isMatchTieBreak && (

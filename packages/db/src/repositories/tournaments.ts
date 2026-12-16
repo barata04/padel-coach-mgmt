@@ -243,12 +243,16 @@ export async function findSharedTournament(
     : [];
   const byMatch = new Map<string, unknown[]>();
   for (const e of events) byMatch.set(e.matchId, [...(byMatch.get(e.matchId) ?? []), e.payload]);
+  const stored = t.draw as {
+    entries?: { players: string[] }[];
+    social?: { players: { id: string }[] };
+  } | null;
+  // Entries' players, and an Americano's or Mexicano's players (S8b).
   const playerIds = [
-    ...new Set(
-      ((t.draw as { entries?: { players: string[] }[] } | null)?.entries ?? []).flatMap(
-        (e) => e.players,
-      ),
-    ),
+    ...new Set([
+      ...(stored?.entries ?? []).flatMap((e) => e.players),
+      ...(stored?.social?.players ?? []).map((p) => p.id),
+    ]),
   ];
   const names = playerIds.length
     ? await db

@@ -10,7 +10,8 @@ import { Bracket } from "@/components/tournaments/Bracket";
 import { Champion } from "@/components/tournaments/Champion";
 import { FixtureList } from "@/components/tournaments/FixtureList";
 import { GroupTables } from "@/components/tournaments/GroupTables";
-import { Tabs, tabsFor } from "@/components/tournaments/Tabs";
+import { Leaderboard } from "@/components/tournaments/Leaderboard";
+import { Tabs, type TournamentTab, tabsFor } from "@/components/tournaments/Tabs";
 import { publicView } from "@/domain/tournament";
 
 export const Route = createFileRoute("/t/$shareId")({
@@ -42,7 +43,7 @@ function PublicBody() {
   const [data, setData] = useState<PublicTournament | null>(null);
   const [ended, setEnded] = useState(false);
   const [connected, setConnected] = useState(true);
-  const [tab, setTab] = useState<"fixtures" | "groups" | "bracket">("fixtures");
+  const [tab, setTab] = useState<TournamentTab>("fixtures");
 
   useEffect(() => {
     const meta = document.createElement("meta");
@@ -131,7 +132,7 @@ function PublicBody() {
                 className="flex min-h-11 items-center gap-2 rounded-full bg-lime px-4 font-semibold text-on-lime text-sm"
               >
                 <RadioIcon className="size-4" aria-hidden="true" />
-                {view.entryName(view.tour.side(f, "A"))} – {view.entryName(view.tour.side(f, "B"))}
+                {view.sideName(f, "A")} – {view.sideName(f, "B")}
               </a>
             );
           })}
@@ -146,6 +147,7 @@ function PublicBody() {
       {tab === "fixtures" && <FixtureList view={view} />}
       {tab === "groups" && <GroupTables view={view} />}
       {tab === "bracket" && <Bracket view={view} />}
+      {tab === "leaderboard" && <Leaderboard view={view} />}
     </main>
   );
 }

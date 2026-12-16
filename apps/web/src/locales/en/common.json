@@ -212,7 +212,8 @@
     "pointUndone": "Point undone",
     "finished": "Match finished",
     "setN": "Set {{n}}",
-    "details": "Match details"
+    "details": "Match details",
+    "raceLine": "{{a}} – {{b}} · {{total}} to play"
   },
   "prompt": {
     "changeEnds": "Change ends",
@@ -623,12 +624,17 @@
       "pairs": "Choose both players of every pair to see the draw.",
       "duplicate": "A player can only be in one pair.",
       "seeds": "Each pair needs a different seed.",
-      "groups": "Groups need 3 to 6 pairs each. Change the number of groups or pairs."
+      "groups": "Groups need 3 to 6 pairs each. Change the number of groups or pairs.",
+      "players": "Choose at least 4 players, and fill every row.",
+      "playerTwice": "Each player can only be entered once.",
+      "rounds": "Choose 1 to 30 rounds."
     },
     "formats": {
       "groups_knockout": "Groups and knockout",
       "round_robin": "Round robin",
-      "single_elim": "Knockout"
+      "single_elim": "Knockout",
+      "americano": "Americano",
+      "mexicano": "Mexicano"
     },
     "group": "Group {{name}}",
     "standings": "Standings",
@@ -660,7 +666,12 @@
       "sets": "Sets",
       "setsLong": "Set difference",
       "games": "Games",
-      "gamesLong": "Game difference"
+      "gamesLong": "Game difference",
+      "player": "Player",
+      "points": "Pts",
+      "pointsLong": "Points won (a rested round counts the player's average)",
+      "diff": "+/−",
+      "diffLong": "Points difference"
     },
     "champion": "Champions: {{name}}",
     "share": {
@@ -688,7 +699,9 @@
       "label": "Tournament view",
       "fixtures": "Fixtures",
       "groups": "Groups",
-      "bracket": "Bracket"
+      "bracket": "Bracket",
+      "rounds": "Rounds",
+      "leaderboard": "Leaderboard"
     },
     "lots": {
       "title": "Draw by lot · group {{name}}",
@@ -706,6 +719,26 @@
       "reconnecting": "Reconnecting…",
       "liveNow": "Live now"
     },
-    "timeLabel": "Planned start"
+    "timeLabel": "Planned start",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "playersTitle_one": "{{count}} player",
+    "playersTitle_other": "{{count}} players",
+    "playerN": "Player {{n}}",
+    "addPlayer": "Add a player",
+    "removePlayer": "Remove player {{n}}",
+    "americanoHint": "Partners change every round, so everyone plays with everyone. With a number that isn't a multiple of 4, players rest in turn.",
+    "mexicanoHint": "Round 1 is drawn by level (at random without levels). Each later round is drawn from the leaderboard: 1st and 4th play 2nd and 3rd.",
+    "racePoints": "Points per match",
+    "pointsN_one": "{{count}} point",
+    "pointsN_other": "{{count}} points",
+    "roundCount": "Rounds",
+    "drawNextRound": "Draw round {{n}}",
+    "rested_one": "rested {{count}} round",
+    "rested_other": "rested {{count}} rounds",
+    "raceResultHint": "For a match not scored live: the points of each pair, adding up to {{total}}.",
+    "pointsShort": "Points",
+    "pointsFor": "Points for {{name}}",
+    "winner": "Winner: {{name}}"
   }
 }

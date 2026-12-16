@@ -9,7 +9,13 @@ import { Id, IsoDateTime, MatchFormat } from "./match.ts";
 const Name = z.string().trim().min(1).max(80);
 const TeamGames = z.object({ A: z.int().min(0).max(99), B: z.int().min(0).max(99) });
 
-export const TournamentFormat = z.enum(["groups_knockout", "round_robin", "single_elim"]);
+export const TournamentFormat = z.enum([
+  "groups_knockout",
+  "round_robin",
+  "single_elim",
+  "americano",
+  "mexicano",
+]);
 export const TournamentStatus = z.enum(["draft", "running", "finished"]);
 export type TournamentStatus = z.infer<typeof TournamentStatus>;
 
@@ -18,9 +24,10 @@ const Source = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("winner"), fixtureId: Id }),
   z.object({ kind: z.literal("group"), groupId: Id, place: z.int().min(1).max(6) }),
   z.object({ kind: z.literal("best"), place: z.int().min(1).max(6), rank: z.int().min(1).max(16) }),
+  z.object({ kind: z.literal("pair"), players: z.tuple([Id, Id]) }),
 ]);
 
-export const TournamentDraw = z.object({
+const DrawShape = z.object({
   format: TournamentFormat,
   entries: z
     .array(
@@ -32,7 +39,6 @@ export const TournamentDraw = z.object({
         withdrawn: z.boolean().optional(),
       }),
     )
-    .min(2)
     .max(64),
   groups: z
     .array(
@@ -48,7 +54,7 @@ export const TournamentDraw = z.object({
     .array(
       z.object({
         id: Id,
-        stage: z.enum(["group", "knockout"]),
+        stage: z.enum(["group", "knockout", "round"]),
         groupId: Id.optional(),
         round: z.int().min(1).max(64),
         slot: z.int().min(0).max(63).optional(),
@@ -57,7 +63,10 @@ export const TournamentDraw = z.object({
         court: z.string().trim().min(1).max(40).optional(),
         time: IsoDateTime.optional(),
         result: z
-          .object({ sets: z.array(TeamGames).min(1).max(5), winner: z.enum(["A", "B"]) })
+          .object({
+            sets: z.array(TeamGames).min(1).max(5),
+            winner: z.enum(["A", "B"]).nullable(),
+          })
           .optional(),
       }),
     )
@@ -65,6 +74,19 @@ export const TournamentDraw = z.object({
   qualifiersPerGroup: z.int().min(0).max(5),
   bestOfNext: z.int().min(0).max(16),
   tieBreaks: z.array(z.enum(["won", "head_to_head", "set_diff", "game_diff", "games_won", "lot"])),
+  /** Americano and Mexicano (S8b): the players, and the rounds planned. */
+  social: z
+    .object({
+      players: z
+        .array(z.object({ id: Id, level: z.number().min(0).max(10).optional() }))
+        .min(4)
+        .max(24),
+      rounds: z.int().min(1).max(30),
+    })
+    .optional(),
+});
+export const TournamentDraw = DrawShape.refine((d) => (d.social ? true : d.entries.length >= 2), {
+  message: "A draw needs at least 2 entries, or players for an Americano or Mexicano",
 });
 export type TournamentDraw = T.Draw;
 
@@ -139,7 +161,9 @@ export const PublicTournament = z.object({
   matchFormat: MatchFormat,
   /** Entries carry the pair's display names instead of player ids (S5 D2). */
   entries: z.array(z.object({ id: Id, name: z.string(), seed: z.int(), withdrawn: z.boolean() })),
-  draw: TournamentDraw.omit({ entries: true }).nullable(),
+  /** Americano and Mexicano players by id, with display names (S8b). */
+  players: z.record(z.string(), z.string()),
+  draw: DrawShape.omit({ entries: true }).nullable(),
   /** By fixture id, for fixtures with a started match. */
   matches: z.record(z.string(), PublicFixtureMatch),
 });

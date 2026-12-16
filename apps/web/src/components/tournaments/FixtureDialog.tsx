@@ -50,6 +50,16 @@ export function checkResult(
   return { winner, valid };
 }
 
+/** A race's result-only score (S8b): both filled and adding up to the total; a tie is fine. */
+export function checkRace(
+  row: SetRow | undefined,
+  totalPoints: number,
+): { winner: "A" | "B" | null; valid: boolean; score: { A: number; B: number } } {
+  const score = { A: Number(row?.A || 0), B: Number(row?.B || 0) };
+  const valid = !!row && row.A !== "" && row.B !== "" && score.A + score.B === totalPoints;
+  return { winner: score.A === score.B ? null : score.A > score.B ? "A" : "B", valid, score };
+}
+
 export function FixtureDialog({
   tournament,
   view,
@@ -67,7 +77,8 @@ export function FixtureDialog({
   const id = useId();
   const navigate = useNavigate();
   const title = useRoundTitle(view);
-  const sets = tournament.matchFormat.bestOf;
+  const race = tournament.matchFormat.race;
+  const sets = race ? 1 : tournament.matchFormat.bestOf;
   const [rows, setRows] = useState<SetRow[]>([]);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [lastFixture, setLastFixture] = useState<string | null>(null);
@@ -85,12 +96,17 @@ export function FixtureDialog({
 
   const a = view.tour.side(fixture, "A");
   const b = view.tour.side(fixture, "B");
+  const nameA = view.sideName(fixture, "A");
+  const nameB = view.sideName(fixture, "B");
   const status = view.tour.status(fixture);
   const locked = !view.tour.canChange(fixture.id);
   const filled = rows
     .filter((r) => r.A !== "" && r.B !== "")
     .map((r) => ({ A: Number(r.A), B: Number(r.B) }));
-  const { winner: resultWinner, valid: validResult } = checkResult(rows, filled, sets);
+  const raceResult = race ? checkRace(rows[0], race.totalPoints) : null;
+  const { winner: resultWinner, valid: validResult } =
+    raceResult ?? checkResult(rows, filled, sets);
+  const resultSets = raceResult ? [raceResult.score] : filled;
 
   async function start() {
     if (!fixture) return;
@@ -103,7 +119,7 @@ export function FixtureDialog({
       <DialogContent closeLabel={t("common.close")}>
         <DialogTitle>{title(fixture)}</DialogTitle>
         <DialogDescription>
-          {view.entryName(a) ?? t("tournaments.tbd")} – {view.entryName(b) ?? t("tournaments.tbd")}
+          {nameA ?? t("tournaments.tbd")} – {nameB ?? t("tournaments.tbd")}
         </DialogDescription>
         <div className="flex flex-wrap items-center gap-2">
           <FixtureStatus view={view} fixture={fixture} />
@@ -171,23 +187,33 @@ export function FixtureDialog({
           </Label>
         )}
 
-        {!match && a && b && (
+        {!match && nameA && nameB && (
           <fieldset className="grid gap-2 rounded-xl border p-3" disabled={locked}>
             <legend className="px-1 font-semibold">{t("tournaments.resultOnly")}</legend>
-            <p className="text-muted-foreground text-sm">{t("tournaments.resultOnlyHint")}</p>
+            <p className="text-muted-foreground text-sm">
+              {race
+                ? t("tournaments.raceResultHint", { total: race.totalPoints })
+                : t("tournaments.resultOnlyHint")}
+            </p>
             {rows.map((r, i) => (
               <div
                 // biome-ignore lint/suspicious/noArrayIndexKey: sets are positional
                 key={i}
                 className="grid grid-cols-[4rem_1fr_1fr] items-center gap-2"
               >
-                <span className="text-sm">{t("tournaments.setN", { n: i + 1 })}</span>
+                <span className="text-sm">
+                  {race ? t("tournaments.pointsShort") : t("tournaments.setN", { n: i + 1 })}
+                </span>
                 <Input
                   type="number"
                   min={0}
                   max={99}
                   inputMode="numeric"
-                  aria-label={t("tournaments.gamesFor", { set: i + 1, name: view.entryName(a) })}
+                  aria-label={
+                    race
+                      ? t("tournaments.pointsFor", { name: nameA })
+                      : t("tournaments.gamesFor", { set: i + 1, name: nameA })
+                  }
                   value={r.A}
                   onChange={(e) =>
                     setRows(rows.map((x, j) => (j === i ? { ...x, A: e.target.value } : x)))
@@ -198,7 +224,11 @@ export function FixtureDialog({
                   min={0}
                   max={99}
                   inputMode="numeric"
-                  aria-label={t("tournaments.gamesFor", { set: i + 1, name: view.entryName(b) })}
+                  aria-label={
+                    race
+                      ? t("tournaments.pointsFor", { name: nameB })
+                      : t("tournaments.gamesFor", { set: i + 1, name: nameB })
+                  }
                   value={r.B}
                   onChange={(e) =>
                     setRows(rows.map((x, j) => (j === i ? { ...x, B: e.target.value } : x)))
@@ -211,9 +241,8 @@ export function FixtureDialog({
                 variant="outline"
                 disabled={!validResult}
                 onClick={() =>
-                  resultWinner &&
                   void setResult(db, tournament.id, fixture.id, {
-                    sets: filled,
+                    sets: resultSets,
                     winner: resultWinner,
                   })
                 }

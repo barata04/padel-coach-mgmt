@@ -196,4 +196,47 @@ run("tournaments (S8a)", () => {
     expect((await api.app.request(`/api/t/${shareId}/stream`)).status).toBe(404);
     expect((await api.request("GET", "/api/tournaments/nope/share")).status).toBe(404);
   });
+
+  it("syncs an Americano and shows its players by name, without ids or levels (S8b)", async () => {
+    const race = { ...FORMAT, race: { totalPoints: 16, servesPerTurn: 4 } };
+    const americano = tournament({
+      name: "Friday Americano",
+      format: "americano",
+      matchFormat: race,
+      draw: {
+        format: "americano",
+        entries: [],
+        groups: [],
+        fixtures: [
+          {
+            id: "r1-c1",
+            stage: "round",
+            round: 1,
+            slot: 0,
+            a: { kind: "pair", players: ["tp1", "tp4"] },
+            b: { kind: "pair", players: ["tp2", "tp3"] },
+            result: { sets: [{ A: 8, B: 8 }], winner: null },
+          },
+        ],
+        qualifiersPerGroup: 0,
+        bestOfNext: 0,
+        tieBreaks: ["won"],
+        social: { players: players.map((id) => ({ id, level: 4.5 })), rounds: 3 },
+      },
+    });
+    expect((await api.request("PUT", "/api/tournaments/t2", americano)).body).toEqual({
+      result: "applied",
+    });
+    const on = await api.request("PUT", "/api/tournaments/t2/share", { enabled: true });
+    const body = (await (await api.app.request(`/api/t/${on.body.shareId}`)).json()) as {
+      players: Record<string, string>;
+      draw: { fixtures: { a: unknown }[] };
+      matchFormat: unknown;
+    };
+    expect(body.players).toEqual({ p1: "Name 1", p2: "Name 2", p3: "Name 3", p4: "Name 4" });
+    expect(body.draw.fixtures[0]?.a).toEqual({ kind: "pair", players: ["p1", "p4"] });
+    expect(body.matchFormat).toEqual(race);
+    expect(JSON.stringify(body)).not.toContain("tp1");
+    expect(JSON.stringify(body)).not.toContain("level");
+  });
 });

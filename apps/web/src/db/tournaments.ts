@@ -5,6 +5,7 @@ import type { MatchFormat } from "@padel-coach-mgmt/scoring-engine";
 import {
   type Context,
   type Draw,
+  drawNextRound,
   type MatchOutcome,
   outcomeFromSets,
   type ResultOnly,
@@ -98,9 +99,13 @@ export async function tournamentContext(db: AppDB, tournamentId: string): Promis
     const { state } = replayStored(m, events);
     matches.set(
       fixtureId,
-      state.status === "finished" && state.winner
-        ? outcomeFromSets(state.sets, state.winner)
-        : "live",
+      state.status !== "finished"
+        ? "live"
+        : state.format.race
+          ? outcomeFromSets(state.sets, state.winner, true)
+          : state.winner
+            ? outcomeFromSets(state.sets, state.winner)
+            : "live",
     );
   }
   return { matches, walkoverSets: WALKOVER_SETS };
@@ -127,16 +132,16 @@ export async function startFixture(
     const f = t?.draw?.fixtures.find((x) => x.id === fixtureId);
     if (!t?.draw || !f) throw new Error(`No fixture ${fixtureId}`);
     const tour = new Tournament(t.draw, await tournamentContext(db, tournamentId));
-    const entry = (id: string | null) => t.draw?.entries.find((e) => e.id === id);
-    const a = entry(tour.side(f, "A"));
-    const b = entry(tour.side(f, "B"));
+    // An entry's pair, or an Americano's or Mexicano's pair for this round (S8b).
+    const a = tour.players(f, "A");
+    const b = tour.players(f, "B");
     if (!a || !b) throw new Error("Both sides must be known to start a fixture");
     const at = nowIso();
     const m: LocalMatch = {
       id: newId(),
       format: t.matchFormat,
-      pairA: [...a.players],
-      pairB: [...b.players],
+      pairA: [...a],
+      pairB: [...b],
       context: "tournament",
       ...(t.venue ? { venue: t.venue } : {}),
       ...(f.court ? { court: f.court } : {}),
@@ -202,6 +207,15 @@ export async function setFixtureTime(
       return time ? { ...rest, time } : rest;
     }),
   }));
+}
+
+/** Draws Mexicano's next round from the leaderboard (S8 D13), once the last is complete. */
+export async function drawNextMexicanoRound(db: AppDB, tournamentId: string): Promise<void> {
+  const ctx = await tournamentContext(db, tournamentId);
+  await editDraw(db, tournamentId, (d) => {
+    const tour = new Tournament(d, ctx);
+    return drawNextRound(d, (f) => tour.outcome(f));
+  });
 }
 
 /** Withdraws an entry: its remaining fixtures become walkovers (S8 D10). */

@@ -17,6 +17,13 @@ export function assertValidFormat(f: MatchFormat): void {
   }
   if (!isPositiveInt(f.tieBreakPoints)) fail("tieBreakPoints must be a positive integer");
   if (!["advantage", "golden_point", "star_point"].includes(f.deuceMode)) fail("unknown deuceMode");
+  if (f.race !== undefined) {
+    const { totalPoints, servesPerTurn } = f.race;
+    if (!isPositiveInt(totalPoints) || totalPoints > 99) fail("race totalPoints must be 1 to 99");
+    if (!isPositiveInt(servesPerTurn) || servesPerTurn > 8) {
+      fail("race servesPerTurn must be 1 to 8");
+    }
+  }
   switch (f.finalSet.kind) {
     case "standard":
     case "advantage_set":

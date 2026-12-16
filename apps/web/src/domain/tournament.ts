@@ -26,7 +26,35 @@ export interface TournamentView {
   readonly draw: Draw;
   readonly tour: Tournament;
   entryName(id: string | null): string | null;
+  /** An Americano's or Mexicano's player (S8b). */
+  playerName(id: string): string;
+  /** Who plays a side: the entry's name, or a round's two players. Null while unknown. */
+  sideName(f: Fixture, side: "A" | "B"): string | null;
+  /** The winner's name: an entry, or the leader of an Americano or Mexicano. */
+  championName(): string | null;
   score(f: Fixture): FixtureScore | null;
+}
+
+function naming(
+  draw: Draw,
+  tour: Tournament,
+  entryName: (id: string | null) => string | null,
+  playerName: (id: string) => string,
+) {
+  return {
+    entryName,
+    playerName,
+    sideName: (f: Fixture, side: "A" | "B") => {
+      const s = side === "A" ? f.a : f.b;
+      if (s.kind === "pair") return s.players.map(playerName).join(" / ");
+      return entryName(tour.side(f, side));
+    },
+    championName: () => {
+      const c = tour.champion();
+      if (!c) return null;
+      return draw.social ? playerName(c) : entryName(c);
+    },
+  };
 }
 
 const setsText = (sets: readonly { A: number; B: number }[]) =>
@@ -69,26 +97,36 @@ export function ownerView(
   for (const [fixtureId, s] of states) {
     matches.set(
       fixtureId,
-      s.status === "finished" && s.winner ? outcomeFromSets(s.sets, s.winner) : "live",
+      s.status !== "finished"
+        ? "live"
+        : s.format.race
+          ? outcomeFromSets(s.sets, s.winner, true)
+          : s.winner
+            ? outcomeFromSets(s.sets, s.winner)
+            : "live",
     );
   }
   const tour = new Tournament(draw, { matches, walkoverSets });
   const entries = new Map(draw.entries.map((e) => [e.id, e]));
+  const entryName = (id: string | null) => {
+    const e = id ? entries.get(id) : undefined;
+    if (!e) return null;
+    return e.label ?? e.players.map((p) => names.get(p) ?? "?").join(" / ");
+  };
   return {
     draw,
     tour,
-    entryName: (id) => {
-      const e = id ? entries.get(id) : undefined;
-      if (!e) return null;
-      return e.label ?? e.players.map((p) => names.get(p) ?? "?").join(" / ");
-    },
+    ...naming(draw, tour, entryName, (id) => names.get(id) ?? "?"),
     score: (f) =>
       scoreOf(tour, f, (id) => {
         const s = states.get(id);
         if (!s || s.status === "not_started") return s ? { text: "", points: null } : null;
         return {
           text: s.sets.map(setText).join("  "),
-          points: s.status === "finished" ? null : `${s.game.display.A}-${s.game.display.B}`,
+          points:
+            s.status === "finished" || s.format.race
+              ? null
+              : `${s.game.display.A}-${s.game.display.B}`,
         };
       }),
   };
@@ -110,7 +148,9 @@ export function publicView(p: PublicTournament): TournamentView | null {
   for (const [fixtureId, m] of Object.entries(p.matches)) {
     matches.set(
       fixtureId,
-      m.status === "finished" && m.winner ? { winner: m.winner, sets: m.sets } : "live",
+      m.status === "finished" && (m.winner || draw.social)
+        ? { winner: m.winner, sets: m.sets }
+        : "live",
     );
   }
   const tour = new Tournament(draw, {
@@ -124,7 +164,12 @@ export function publicView(p: PublicTournament): TournamentView | null {
   return {
     draw,
     tour,
-    entryName: (id) => (id ? (names.get(id) ?? null) : null),
+    ...naming(
+      draw,
+      tour,
+      (id) => (id ? (names.get(id) ?? null) : null),
+      (id) => p.players[id] ?? "?",
+    ),
     score: (f) =>
       scoreOf(tour, f, (id) => {
         const m = p.matches[id];

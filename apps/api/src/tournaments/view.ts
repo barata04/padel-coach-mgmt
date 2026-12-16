@@ -5,6 +5,9 @@ import type { SharedTournament } from "@padel-coach-mgmt/db";
 import { type MatchEvent, replay } from "@padel-coach-mgmt/scoring-engine";
 
 interface StoredDraw {
+  readonly social?: {
+    readonly players: readonly { readonly id: string; readonly level?: number }[];
+  };
   readonly entries: readonly {
     readonly id: string;
     readonly players: readonly [string, string];
@@ -43,7 +46,23 @@ export function publicTournament(t: SharedTournament): PublicTournament {
     const score = fixtureScore(m);
     if (score) matches[m.fixtureId] = score;
   }
-  const { entries = [], ...rest } = draw ?? { entries: [] };
+  const { entries = [], social, ...rest } = draw ?? { entries: [] };
+  // An Americano's or Mexicano's players (S8b): no player ids or levels in public (D9), so
+  // each player gets an alias for this view, and the fixtures' pairs use it.
+  const alias = new Map((social?.players ?? []).map((p, i) => [p.id, `p${i + 1}`]));
+  const aliased = (id: string) => alias.get(id) ?? "?";
+  const publicSocial = social && {
+    ...social,
+    players: social.players.map((p) => ({ id: aliased(p.id) })),
+  };
+  type Side = { kind: string; players?: readonly string[] };
+  const publicSide = (s: Side) =>
+    s.kind === "pair" && s.players ? { ...s, players: s.players.map(aliased) } : s;
+  const fixtures = ((rest as { fixtures?: { a: Side; b: Side }[] }).fixtures ?? []).map((f) => ({
+    ...f,
+    a: publicSide(f.a),
+    b: publicSide(f.b),
+  }));
   return {
     name: t.name,
     format: t.format as PublicTournament["format"],
@@ -57,7 +76,14 @@ export function publicTournament(t: SharedTournament): PublicTournament {
       seed: e.seed,
       withdrawn: e.withdrawn ?? false,
     })),
-    draw: draw ? (rest as PublicTournament["draw"]) : null,
+    players: Object.fromEntries((social?.players ?? []).map((p) => [aliased(p.id), name(p.id)])),
+    draw: draw
+      ? ({
+          ...rest,
+          fixtures,
+          ...(publicSocial ? { social: publicSocial } : {}),
+        } as PublicTournament["draw"])
+      : null,
     matches,
   };
 }

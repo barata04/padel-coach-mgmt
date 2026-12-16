@@ -35,6 +35,7 @@ tieBreakPoints: 7
 deuceMode: advantage | golden_point | star_point
 (presets: FIP_PRO_2026, CLUB_STANDARD, MINI_SETS, SINGLE_SET; see specs/S1)
 finalSet: standard | advantage_set | match_tiebreak(7|10)
+race?: { totalPoints 1–99 (16 | 21 | 24 | 32 offered), servesPerTurn }  (S8 D11, C1: a points race; the rest is ignored)
 ```
 
 ### Match
@@ -57,7 +58,7 @@ Event types (initial set):
 `id, name, format (groups_knockout | round_robin | single_elim | americano | mexicano), matchFormat, dates, venue, status`
 - `TournamentEntry` (pair or individual player for Americano/Mexicano)
 - `Group`, `Round`, `Fixture`, which links to a Match. Stored together as the tournament's draw, one synced document (S8 B2); a match names its `tournamentId` and `fixtureId`.
-- Americano/Mexicano: rotating partners, scored by total points rather than sets, so a separate scoring mode is needed.
+- Americano/Mexicano: rotating partners, scored by total points rather than sets: matches are points races (`MatchFormat.race`). The draw holds the players and planned rounds (`social`), and each round's fixtures name their two pairs of players directly (S8 C1–C10).
 
 ## 3. Scoring engine rules (must be covered by tests)
 

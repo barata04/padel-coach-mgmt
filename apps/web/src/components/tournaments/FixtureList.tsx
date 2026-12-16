@@ -22,6 +22,7 @@ export function useRoundTitle(view: TournamentView) {
         ? t("tournaments.groupRound", { group: g?.name ?? "", round: f.round })
         : t("tournaments.rounds.round", { n: f.round });
     }
+    if (f.stage === "round") return t("tournaments.rounds.round", { n: f.round });
     const k = knockoutRoundKey(f.round, rounds);
     return t(k.key, { n: k.n });
   };
@@ -65,11 +66,13 @@ function SideName({
   side: "A" | "B";
 }) {
   const { t } = useTranslation();
-  const id = view.tour.side(fixture, side);
+  const name = view.sideName(fixture, side);
   const winner = view.tour.outcome(fixture)?.winner === side;
   return (
-    <span className={cn("min-w-0 truncate", winner && "font-bold", !id && "text-muted-foreground")}>
-      {view.entryName(id) ?? t("tournaments.tbd")}
+    <span
+      className={cn("min-w-0 truncate", winner && "font-bold", !name && "text-muted-foreground")}
+    >
+      {name ?? t("tournaments.tbd")}
     </span>
   );
 }

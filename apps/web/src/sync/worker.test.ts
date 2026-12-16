@@ -76,7 +76,9 @@ describe("sync worker (ADR-004)", () => {
       200, 200, 50,
     ]);
     expect(serverIds(m.id)).toHaveLength(450);
-  });
+    // 450 events through fake IndexedDB and the fake server's replays: well under a second on a
+    // laptop, but slow CI runners have taken over 5 s.
+  }, 30_000);
 
   it("sends nothing twice: a second pass is a no-op", async () => {
     await newMatch(3);

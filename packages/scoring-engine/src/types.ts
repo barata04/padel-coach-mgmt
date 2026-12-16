@@ -27,6 +27,18 @@ export interface MatchFormat {
   readonly tieBreakPoints: number;
   readonly deuceMode: DeuceMode;
   readonly finalSet: FinalSet;
+  /**
+   * A points race (S8 D11, Americano and Mexicano): the match ends after `totalPoints` points
+   * played, each counting once for its pair, with no games, sets, deuce or tiebreaks. The race
+   * score is kept as the single set's `games`. The serve passes every `servesPerTurn` points in
+   * the serve order; ends never change. The other fields are ignored.
+   */
+  readonly race?: RaceFormat;
+}
+
+export interface RaceFormat {
+  readonly totalPoints: number;
+  readonly servesPerTurn: number;
 }
 
 export type PointOutcomeKind =

@@ -144,6 +144,11 @@ export const Player = z.object({
   preferredSide: PlayerProfileFields.preferredSide.optional(),
   dominantHand: PlayerProfileFields.dominantHand.optional(),
   club: PlayerProfileFields.club.optional(),
+  /**
+   * Merged into another player (S9 D11): every derived view counts this player as that one.
+   * Events and matches keep the original id; removing it unmerges.
+   */
+  mergedInto: Id.optional(),
 });
 export type Player = z.infer<typeof Player>;
 

@@ -2,6 +2,7 @@
 // The compile-time checks at the bottom keep them in step with the engine's types.
 import type * as Engine from "@padel-coach-mgmt/scoring-engine";
 import { z } from "zod";
+import { ShotCode, ZoneCode } from "./shots.ts";
 
 export const Id = z.string().min(1).max(64);
 export const IsoDateTime = z.iso.datetime({ offset: true });
@@ -76,6 +77,16 @@ export const MatchEvent = z.discriminatedUnion("type", [
     targetEventId: Id,
     outcome: PointOutcomeKind,
     byPlayer: PlayerRef.optional(),
+    /** L3 (S9 D3): an unknown code is rejected. */
+    shotType: ShotCode.optional(),
+    zone: ZoneCode.optional(),
+  }),
+  z.object({
+    type: z.literal("PositionsSet"),
+    id: Id,
+    team: Team,
+    drive: PlayerRef,
+    reves: PlayerRef,
   }),
   z.object({ type: z.literal("ServerChosen"), id: Id, player: PlayerRef }),
   z.object({ type: z.literal("ServeOrderChanged"), id: Id, serveOrder: ServeOrder }),

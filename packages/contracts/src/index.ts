@@ -43,6 +43,17 @@ export {
   StoredEvent,
   Team,
 } from "./match.ts";
+export {
+  type Label,
+  SHOT_FAMILIES,
+  SHOT_TAXONOMY_VERSION,
+  SHOTS,
+  ShotCode,
+  type ShotFamily,
+  tagLabel,
+  ZONES,
+  ZoneCode,
+} from "./shots.ts";
 export { StoredSummary, SummariesResponse } from "./summaries.ts";
 export {
   ApiError,

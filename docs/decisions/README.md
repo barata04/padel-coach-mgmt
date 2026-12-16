@@ -43,6 +43,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S3a/S3b — Persistence & sync | `specs/S3-persistence-and-sync.md` §5 (D1–D11); D3 recorded as ADR-024 | 2026-12-15 |
 | S3c — UI refresh (Courtside) | `specs/S3c-ui-refresh.md` §6 (D1–D10); D1 and D7 amend S2 D4 | 2026-12-16 |
 | S3c — decisions while building (delegated to Claude) | `specs/S3c-ui-refresh.md` §8 (B1–B12) | 2026-12-16 |
+| S4a/S4b — Deploy (delegated to Claude) | `specs/S4-deploy.md` §6 (D1–D16); D11 adjusts ADR-010 retention within its "adjustable" clause | 2026-12-16 |
 
 ## Template
 

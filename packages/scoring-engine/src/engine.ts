@@ -112,6 +112,7 @@ export function initialState(format: MatchFormat): MatchState {
     server: null,
     serveOrder: null,
     sides: null,
+    positions: {},
     flags: NO_FLAGS,
     serverChoiceDue: null,
     pointCount: 0,
@@ -253,6 +254,23 @@ function racePoint(s: MatchState, race: RaceFormat, winner: Team): PointOutcome 
     setWon: false,
     matchWon: false,
   };
+}
+
+/**
+ * Who receives the next point, from the receiving pair's positions (S9 D2): the serve goes to
+ * the right, to the drive player, when the points played in the game or tie-break (in a race,
+ * in the match) are even, and to the revés player otherwise. Null until positions are set.
+ */
+function receiverOf(s: MatchState): PlayerRef | null {
+  if (!s.server) return null;
+  const receiving: Team = teamOf(s.server) === "A" ? "B" : "A";
+  const pos = s.positions[receiving];
+  if (!pos) return null;
+  const set = s.sets.at(-1);
+  const played = s.format.race
+    ? (set?.games.A ?? 0) + (set?.games.B ?? 0)
+    : s.game.pointsA + s.game.pointsB;
+  return played % 2 === 0 ? pos.drive : pos.reves;
 }
 
 /** Sets the current game score (points + display) and the server for the next point. */
@@ -471,7 +489,7 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
         gameIndex: set.games.A + set.games.B,
         pointIndex: s.game.pointsA + s.game.pointsB,
         server: s.server as NonNullable<MatchState["server"]>,
-        receiver: e.detail?.receiver ?? null,
+        receiver: e.detail?.receiver ?? receiverOf(s),
         isTieBreak: s.isTieBreak,
         isMatchTieBreak: s.isMatchTieBreak,
         scoreBefore: {
@@ -514,6 +532,30 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
         engine: { ...s.engine, serverIndex: 0 },
       };
       return ok(withFlags(withGame(changed, ZERO)), []);
+    }
+
+    case "PositionsSet": {
+      if (s.status !== "in_progress")
+        return fail("MATCH_NOT_STARTED", e.id, "The match has not started");
+      const set = currentSet(s);
+      if (set.games.A + set.games.B + s.game.pointsA + s.game.pointsB > 0) {
+        return fail(
+          "POSITIONS_MID_SET",
+          e.id,
+          "Positions can only change before a set's first point",
+        );
+      }
+      if (e.drive === e.reves || teamOf(e.drive) !== e.team || teamOf(e.reves) !== e.team) {
+        return fail(
+          "INVALID_POSITIONS",
+          e.id,
+          `Drive and revés must be the two players of team ${e.team}`,
+        );
+      }
+      return ok(
+        { ...s, positions: { ...s.positions, [e.team]: { drive: e.drive, reves: e.reves } } },
+        [],
+      );
     }
 
     case "SidesCorrected": {
@@ -629,10 +671,17 @@ function annotate(
     }
   }
   const byPlayer = onServe ? point.server : e.byPlayer;
-  const { outcome: _o, byPlayer: _b, ...kept } = point.detail ?? {};
+  // The latest annotation replaces every tag of the point (S6 D1, S9a); a chosen receiver stays.
+  const { outcome: _o, byPlayer: _b, shotType: _s, zone: _z, ...kept } = point.detail ?? {};
   const annotated: PointRecord = {
     ...point,
-    detail: { ...kept, outcome: e.outcome, ...(byPlayer ? { byPlayer } : {}) },
+    detail: {
+      ...kept,
+      outcome: e.outcome,
+      ...(byPlayer ? { byPlayer } : {}),
+      ...(e.shotType ? { shotType: e.shotType } : {}),
+      ...(e.zone ? { zone: e.zone } : {}),
+    },
   };
   return { ok: true, state: s, milestones: [], annotated };
 }
@@ -644,6 +693,7 @@ const UNDOABLE: ReadonlySet<MatchEvent["type"]> = new Set([
   "ServerChosen",
   "ServeOrderChanged",
   "SidesCorrected",
+  "PositionsSet",
 ]);
 
 function voidPoint(

@@ -106,3 +106,20 @@ Already settled, and not reopened here:
 2. The 200-match budget holds in the Web Worker (D9).
 3. A guest can be merged into a member and unmerged, with the events unchanged.
 4. `pnpm check` and the e2e suite pass in CI.
+
+## 7. Decisions made while building S9a (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | The receiver rule | D2's "drive on the first point, revés on the second, with the tie-break rule" is one rule: the serve goes to the right (drive) side when the points played in the game or tie-break are even, so the receiving pair's drive player receives then and the revés player otherwise. A race (S8 D11) counts the points played in the match. A pair without positions has an unknown receiver; each pair's positions are independent. |
+| B2 | `PositionsSet` | It needs the match started and no point yet in the set (`POSITIONS_MID_SET`), and drive and revés must be the two players of the pair (`INVALID_POSITIONS`). It is undone like a correction. At the start, positions come from the players' preferred sides when they tell (one prefers drive and the other doesn't, or one prefers revés and the other doesn't). The scorer menu changes them at a set's start. |
+| B3 | Writing an L3 tag | An L3 point's tag is **one** `PointAnnotated` with the outcome, player, shot and zone. It is written when the zone is picked, the strip is skipped, or the next point starts, with what was chosen so far; the latest annotation replaces all of a point's tags. At L2 the tag is written at the player, as in S6. |
+| B4 | Aces and double faults at L3 | The shot is recorded as `serve` without asking; only the zone is asked. |
+| B5 | Taps | A family with one shot (serve, return, other) is picked in one tap. A winner or an error at L3 is 5 taps after the point: outcome, player, family, shot, zone. |
+| B6 | Keys | D5's arrow keys for the zone would clash with scoring the next point (← and → score). Digits 1–7 pick the family, the shot and the zone (in the order N-D, N-R, T-D, T-R, B-D, B-R) while the strip shows them, and the `?` help lists them. |
+| B7 | Tag mode | A panel in the Points tab, at L3 whatever the match's capture level. It starts at the first point without a shot, shows the set, the score before the point and the server, and moves on when a point is tagged. N and P move between points, and Esc stops. The single-point tag button uses the same strip, with L3 steps when the match is at L3. |
+| B8 | Shot and zone codes | Shots are `family.name` slugs (`overhead.vibora`); serve, return and other are single codes. Zones are `N-D` to `B-R`. The contracts validate annotation codes; a point's own `detail` stays a free string, for old logs. |
+| B9 | Pressure points | Break, set, match and decisive points the player served or received. |
+| B10 | Coach stats layout | The Stats tab adds the Shots table (winners and errors per player and shot), the Court heatmaps (one per player, switchable between won and lost, with a zone table), and the Serve & return table. Return shows "Not enough data" without positions. |
+

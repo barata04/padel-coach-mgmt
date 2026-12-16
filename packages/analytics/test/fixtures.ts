@@ -41,14 +41,26 @@ export class Log {
     });
   }
 
-  tag(target: string, outcome: PointOutcomeKind, byPlayer?: PlayerRef): this {
+  tag(
+    target: string,
+    outcome: PointOutcomeKind,
+    byPlayer?: PlayerRef,
+    l3: { shotType?: string; zone?: string } = {},
+  ): this {
     this.events.push({
       type: "PointAnnotated",
       id: this.id(),
       targetEventId: target,
       outcome,
       ...(byPlayer ? { byPlayer } : {}),
+      ...l3,
     });
+    return this;
+  }
+
+  /** Drive and revés for a pair (S9 D2). */
+  positions(team: Team, drive: PlayerRef, reves: PlayerRef): this {
+    this.events.push({ type: "PositionsSet", id: this.id(), team, drive, reves });
     return this;
   }
 

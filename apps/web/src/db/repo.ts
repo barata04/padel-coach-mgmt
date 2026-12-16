@@ -21,7 +21,13 @@ import {
   type Team,
 } from "@padel-coach-mgmt/scoring-engine";
 import { newId } from "@/domain/ids";
-import { initialServeOrder, latestUndoable, replayStored, statusOf } from "@/domain/match";
+import {
+  initialServeOrder,
+  latestUndoable,
+  positionsFromSides,
+  replayStored,
+  statusOf,
+} from "@/domain/match";
 import { reportOf } from "@/domain/report";
 import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "./db";
 import { FixtureLocked, fixtureCanChange } from "./tournaments";
@@ -252,18 +258,41 @@ export async function append(db: AppDB, matchId: string, event: MatchEvent): Pro
   });
 }
 
-export function startMatch(
+export async function startMatch(
   db: AppDB,
   matchId: string,
   start: { firstServer: PlayerRef; startSideA: Side },
 ): Promise<Appended> {
-  return append(db, matchId, {
+  const started = await append(db, matchId, {
     type: "MatchStarted",
     id: newId(),
     firstServer: start.firstServer,
     serveOrder: initialServeOrder(start.firstServer),
     startSide: { A: start.startSideA },
   });
+  // Positions from the players' preferred sides, where they tell (S9 D2): the receiver of
+  // every point is derived from them.
+  const m = await db.matches.get(matchId);
+  if (m) {
+    for (const team of ["A", "B"] as const) {
+      const ids = team === "A" ? m.pairA : m.pairB;
+      const [a, b] = await Promise.all(ids.map((id) => db.players.get(id)));
+      const pos = positionsFromSides(team, a?.preferredSide, b?.preferredSide);
+      if (pos) await setPositions(db, matchId, team, pos.drive, pos.reves);
+    }
+  }
+  return started;
+}
+
+/** Who plays drive and revés for a pair; only at a set's start (S9 D2). */
+export function setPositions(
+  db: AppDB,
+  matchId: string,
+  team: Team,
+  drive: PlayerRef,
+  reves: PlayerRef,
+): Promise<Appended> {
+  return append(db, matchId, { type: "PositionsSet", id: newId(), team, drive, reves });
 }
 
 export function scorePoint(
@@ -287,6 +316,8 @@ export function annotatePoint(
   targetEventId: string,
   outcome: PointOutcomeKind,
   byPlayer?: PlayerRef,
+  /** L3 (S9a): the last shot and where it was hit from. */
+  l3: { shotType?: string | undefined; zone?: string | undefined } = {},
 ): Promise<Appended> {
   return append(db, matchId, {
     type: "PointAnnotated",
@@ -294,6 +325,8 @@ export function annotatePoint(
     targetEventId,
     outcome,
     ...(byPlayer ? { byPlayer } : {}),
+    ...(l3.shotType ? { shotType: l3.shotType } : {}),
+    ...(l3.zone ? { zone: l3.zone } : {}),
   });
 }
 

@@ -265,7 +265,8 @@
     "l2Outcome": "After a point (L2): winner, forced error, unforced error, ace, double fault",
     "l2Player": "After a point (L2): the first or second player",
     "menu": "Match menu",
-    "help": "This help"
+    "help": "This help",
+    "l3Pick": "L3: the shot family, the shot, then the zone"
   },
   "sync": {
     "synced": "All synced",
@@ -551,7 +552,9 @@
     "level": "Detail per point",
     "levelL1": "Who won it (L1)",
     "levelL2": "Also how it ended (L2)",
-    "levelHint": "L2 adds a strip after each point: winner, error, ace or double fault, and who. You can switch during the match."
+    "levelHint": "L2 adds a strip after each point: winner, error, ace or double fault, and who. You can switch during the match.",
+    "switchToL3": "Also record the shot and zone (L3)",
+    "levelL3": "Also the last shot and its zone (L3)"
   },
   "stats": {
     "stat": "Statistic",
@@ -740,5 +743,49 @@
     "pointsShort": "Points",
     "pointsFor": "Points for {{name}}",
     "winner": "Winner: {{name}}"
+  },
+  "l3": {
+    "family": "Shot type",
+    "shot": "Shot",
+    "zone": "Where was it hit from?",
+    "zoneHint": "Your side of the court: the net is at the top, drive on the right.",
+    "shotTitle": "Which shot? {{name}}",
+    "zoneTitle": "From where? {{name}}",
+    "tagMode": "Tag mode",
+    "tagModeDone": "Done",
+    "tagModePoint": "Point {{n}} of {{total}}",
+    "tagModeContext": "Set {{set}} · games {{games}} · points {{points}} · {{server}} serving",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "positions": {
+    "menu": "Positions (drive and revés)…",
+    "title": "Positions",
+    "hint": "Who plays drive (the right side) in each pair? It tells who received each point.",
+    "whoDrive": "{{pair}}: who plays drive?",
+    "save": "Save positions"
+  },
+  "coach": {
+    "shots": "Shots",
+    "shotsCaption_one": "Last shot of {{count}} tagged point",
+    "shotsCaption_other": "Last shot of {{count}} tagged points",
+    "noShots": "No shots tagged yet. Score at L3, or use tag mode in the Points tab.",
+    "playerShot": "Player · shot",
+    "winners": "Winners",
+    "errors": "Errors",
+    "court": "Court",
+    "won": "Points won",
+    "lost": "Points lost",
+    "heatmapLabel": "{{name}}, {{mode}} by zone: {{counts}}",
+    "zonesCaption": "{{mode}} by zone (net, transition, back; drive and revés)",
+    "player": "Player",
+    "serveReturn": "Serve & return",
+    "serveCaption": "Points on serve and on return",
+    "servePoints": "Serve won",
+    "aces": "Aces",
+    "doubleFaults": "Double faults",
+    "returnPoints": "Return won",
+    "notEnough": "Not enough data",
+    "noPositions": "Set positions (drive and revés) in the scorer menu to know who received each point."
   }
 }

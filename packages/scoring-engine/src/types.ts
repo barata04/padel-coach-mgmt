@@ -80,10 +80,25 @@ export type MatchEvent =
       readonly outcome: PointOutcomeKind;
       /** Filled in with the server for an ace or a double fault when absent. */
       readonly byPlayer?: PlayerRef;
+      /** L3 (S9 D3, D6): the point's last shot, a code from the contracts' shot taxonomy. */
+      readonly shotType?: string;
+      /** L3 (S9 D4): where that shot was hit from, e.g. "T-R". */
+      readonly zone?: string;
     }
   /**
-   * Undo. The target is a PointPlayed, PointAnnotated, ServerChosen, ServeOrderChanged or
-   * SidesCorrected.
+   * Who plays drive (the right side) and who plays revés for a pair (S9 D2), from the start or
+   * a set's start. The receiver of each point is derived from it.
+   */
+  | {
+      readonly type: "PositionsSet";
+      readonly id: string;
+      readonly team: Team;
+      readonly drive: PlayerRef;
+      readonly reves: PlayerRef;
+    }
+  /**
+   * Undo. The target is a PointPlayed, PointAnnotated, ServerChosen, ServeOrderChanged,
+   * SidesCorrected or PositionsSet.
    */
   | { readonly type: "PointVoided"; readonly id: string; readonly targetEventId: string }
   /** Which player of the pair due to serve serves now; only in a server choice window (spec §4.4). */
@@ -165,6 +180,8 @@ export interface MatchState {
   readonly server: PlayerRef | null;
   readonly serveOrder: ServeOrder | null;
   readonly sides: Sides | null;
+  /** Each pair's drive and revés players, once set (S9 D2). */
+  readonly positions: Positions;
   readonly flags: PressureFlags;
   /**
    * The pair whose server must be chosen now (a server choice window is open and no choice
@@ -175,6 +192,13 @@ export interface MatchState {
   readonly pointCount: number;
   readonly engine: EngineInternals;
 }
+
+export interface PairPositions {
+  readonly drive: PlayerRef;
+  readonly reves: PlayerRef;
+}
+
+export type Positions = { readonly [T in Team]?: PairPositions };
 
 export interface ScoreSnapshot {
   readonly setsWon: TeamScore;
@@ -241,6 +265,8 @@ export type ErrorCode =
   | "TARGET_ALREADY_VOIDED"
   | "INVALID_VOID_TARGET"
   | "SERVE_ORDER_CHANGE_MID_SET"
+  | "POSITIONS_MID_SET"
+  | "INVALID_POSITIONS"
   | "INVALID_SERVE_ORDER"
   | "WINNER_REQUIRED"
   | "DUPLICATE_EVENT_ID"

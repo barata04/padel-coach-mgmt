@@ -1,6 +1,8 @@
 // L2 capture (S6 D4): after a point, how it ended and by whom, in a strip that never covers the
 // point buttons and never blocks the next point. Ace and double fault need one more tap (the
-// server is filled in); a winner or an error needs the outcome and the player.
+// server is filled in); a winner or an error needs the outcome and the player. At L3 (S9 D5) the
+// strip goes on to the last shot and its zone.
+import type { ShotFamily } from "@padel-coach-mgmt/contracts";
 import type { PlayerRef, PointOutcomeKind, Team } from "@padel-coach-mgmt/scoring-engine";
 import { XIcon } from "lucide-react";
 import { useId } from "react";
@@ -8,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { other, pairOf, teamOf } from "@/domain/match";
 import { cn } from "@/lib/utils";
+import { L3Picker } from "./L3Picker";
 
 export interface TagTarget {
   readonly eventId: string;
@@ -15,7 +18,17 @@ export interface TagTarget {
   readonly server: PlayerRef;
   /** Chosen, waiting for the player. */
   readonly outcome?: PointOutcomeKind;
+  /** L3: the shot and zone follow the player. */
+  readonly l3?: boolean;
+  /** L3: the player, once chosen. */
+  readonly player?: PlayerRef;
+  readonly family?: ShotFamily;
+  readonly shot?: string;
 }
+
+/** The strip is past the player, choosing the shot or the zone (L3). */
+export const atL3Step = (t: TagTarget) =>
+  !!t.l3 && !!t.outcome && (t.player !== undefined || isServeOutcome(t.outcome));
 
 /** Keyboard keys while the strip is open (S6 D11). */
 export const OUTCOME_KEYS: Record<string, PointOutcomeKind> = {
@@ -51,17 +64,24 @@ export function L2Strip({
   names,
   onOutcome,
   onPlayer,
+  onFamily,
+  onShot,
+  onZone,
   onClose,
 }: {
   target: TagTarget;
   names: Record<PlayerRef, string>;
   onOutcome: (o: PointOutcomeKind) => void;
   onPlayer: (p: PlayerRef) => void;
+  onFamily?: (f: ShotFamily) => void;
+  onShot?: (code: string) => void;
+  onZone?: (code: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const pair = target.outcome ? pairOf(pairForOutcome(target, target.outcome)) : null;
+  const l3 = atL3Step(target);
+  const pair = target.outcome && !l3 ? pairOf(pairForOutcome(target, target.outcome)) : null;
   return (
     <section
       aria-labelledby={id}
@@ -70,20 +90,31 @@ export function L2Strip({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id={id} className="font-semibold text-muted-foreground text-sm">
-          {target.outcome
-            ? t("l2.whoTitle", { outcome: t(`l2.outcome.${target.outcome}`) })
-            : t("l2.title", {
-                pair: pairOf(target.winner)
-                  .map((p) => names[p])
-                  .join(" / "),
-              })}
+          {l3
+            ? t(target.shot ? "l3.zoneTitle" : "l3.shotTitle", {
+                name: target.player ? names[target.player] : "",
+              })
+            : target.outcome
+              ? t("l2.whoTitle", { outcome: t(`l2.outcome.${target.outcome}`) })
+              : t("l2.title", {
+                  pair: pairOf(target.winner)
+                    .map((p) => names[p])
+                    .join(" / "),
+                })}
         </h2>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("l2.skip")}>
           <XIcon />
           {t("l2.skip")}
         </Button>
       </div>
-      {pair ? (
+      {l3 ? (
+        <L3Picker
+          step={target}
+          onFamily={(f) => onFamily?.(f)}
+          onShot={(s) => onShot?.(s)}
+          onZone={(z) => onZone?.(z)}
+        />
+      ) : pair ? (
         <div className="grid grid-cols-2 gap-2">
           {pair.map((p, i) => (
             <Button

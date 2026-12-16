@@ -18,6 +18,25 @@ export const teamOf = (p: PlayerRef): Team => (p.startsWith("A") ? "A" : "B");
 export const pairOf = (t: Team): readonly [PlayerRef, PlayerRef] =>
   t === "A" ? ["A1", "A2"] : ["B1", "B2"];
 
+type Side = "drive" | "reves" | "both" | undefined;
+
+/**
+ * A pair's positions from its players' preferred sides (S9 D2): known when one prefers drive
+ * and the other doesn't, or one prefers revés and the other doesn't; else unknown (null).
+ */
+export function positionsFromSides(
+  team: Team,
+  first: Side,
+  second: Side,
+): { drive: PlayerRef; reves: PlayerRef } | null {
+  const [p1, p2] = pairOf(team);
+  if (first === "drive" && second !== "drive") return { drive: p1, reves: p2 };
+  if (second === "drive" && first !== "drive") return { drive: p2, reves: p1 };
+  if (first === "reves" && second !== "reves") return { drive: p2, reves: p1 };
+  if (second === "reves" && first !== "reves") return { drive: p1, reves: p2 };
+  return null;
+}
+
 /** Player id in each engine slot: A1/A2 = pair A's form slots 1/2, B1/B2 likewise. */
 export function playerIdsBySlot(m: MatchRecord): Record<PlayerRef, string> {
   return { A1: m.pairA[0], A2: m.pairA[1], B1: m.pairB[0], B2: m.pairB[1] };

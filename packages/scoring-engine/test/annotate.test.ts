@@ -184,3 +184,52 @@ describe("PointAnnotated", () => {
     );
   });
 });
+
+describe("L3: the shot and the zone (S9a, D3, D4, D6)", () => {
+  const tag = (
+    l: ReturnType<typeof log>,
+    extra: { shotType?: string; zone?: string; outcome?: "winner" | "unforced_error" },
+    byPlayer: "A1" | "A2" | "B1" | "B2" = "A1",
+  ) =>
+    l.push({
+      type: "PointAnnotated",
+      id: `s${l.events.length}`,
+      targetEventId: l.events.findLast((e) => e.type === "PointPlayed")?.id ?? "",
+      outcome: extra.outcome ?? "winner",
+      byPlayer,
+      ...(extra.shotType ? { shotType: extra.shotType } : {}),
+      ...(extra.zone ? { zone: extra.zone } : {}),
+    });
+
+  it("records the last shot and where it was hit from", () => {
+    const l = tag(log().start().point("A"), { shotType: "overhead.vibora", zone: "T-R" });
+    expect(run(f, l).points[0]?.detail).toEqual({
+      outcome: "winner",
+      byPlayer: "A1",
+      shotType: "overhead.vibora",
+      zone: "T-R",
+    });
+  });
+
+  it("lets the latest annotation replace the shot and zone, or clear them", () => {
+    const l = log().start().point("A");
+    tag(l, { shotType: "overhead.vibora", zone: "T-R" });
+    tag(l, { shotType: "volley.forehand" });
+    expect(run(f, l).points[0]?.detail).toEqual({
+      outcome: "winner",
+      byPlayer: "A1",
+      shotType: "volley.forehand",
+    });
+    tag(l, {});
+    expect(run(f, l).points[0]?.detail).toEqual({ outcome: "winner", byPlayer: "A1" });
+  });
+
+  it("keeps a decisive point's chosen receiver", () => {
+    const l = log().start().points("ABABAB").point("A", { receiver: "B2" });
+    tag(l, { shotType: "ground.chiquita", zone: "B-D" });
+    expect(run(fmt({ deuceMode: "golden_point" }), l).points.at(-1)?.detail).toMatchObject({
+      receiver: "B2",
+      shotType: "ground.chiquita",
+    });
+  });
+});

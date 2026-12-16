@@ -265,7 +265,8 @@
     "l2Outcome": "Depois de um ponto (L2): winner, erro forçado, erro não forçado, ás, dupla falta",
     "l2Player": "Depois de um ponto (L2): o primeiro ou o segundo jogador",
     "menu": "Menu do jogo",
-    "help": "Esta ajuda"
+    "help": "Esta ajuda",
+    "l3Pick": "L3: o tipo de golpe, o golpe e depois a zona"
   },
   "sync": {
     "synced": "Tudo sincronizado",
@@ -551,7 +552,9 @@
     "level": "Detalhe por ponto",
     "levelL1": "Quem ganhou (L1)",
     "levelL2": "Também como acabou (L2)",
-    "levelHint": "O L2 mostra uma faixa depois de cada ponto: winner, erro, ás ou dupla falta, e de quem. Pode mudar durante o jogo."
+    "levelHint": "O L2 mostra uma faixa depois de cada ponto: winner, erro, ás ou dupla falta, e de quem. Pode mudar durante o jogo.",
+    "switchToL3": "Registar também o golpe e a zona (L3)",
+    "levelL3": "Também o último golpe e a zona (L3)"
   },
   "stats": {
     "stat": "Estatística",
@@ -740,5 +743,49 @@
     "pointsShort": "Pontos",
     "pointsFor": "Pontos de {{name}}",
     "winner": "Vencedor: {{name}}"
+  },
+  "l3": {
+    "family": "Tipo de golpe",
+    "shot": "Golpe",
+    "zone": "De onde foi batido?",
+    "zoneHint": "O seu lado do campo: a rede está em cima, o drive à direita.",
+    "shotTitle": "Que golpe? {{name}}",
+    "zoneTitle": "De onde? {{name}}",
+    "tagMode": "Modo de etiquetagem",
+    "tagModeDone": "Concluir",
+    "tagModePoint": "Ponto {{n}} de {{total}}",
+    "tagModeContext": "Set {{set}} · jogos {{games}} · pontos {{points}} · serve {{server}}",
+    "previous": "Anterior",
+    "next": "Seguinte"
+  },
+  "positions": {
+    "menu": "Posições (drive e revés)…",
+    "title": "Posições",
+    "hint": "Quem joga no drive (lado direito) em cada dupla? Isso diz quem recebeu cada ponto.",
+    "whoDrive": "{{pair}}: quem joga no drive?",
+    "save": "Guardar posições"
+  },
+  "coach": {
+    "shots": "Golpes",
+    "shotsCaption_one": "Último golpe de {{count}} ponto etiquetado",
+    "shotsCaption_other": "Último golpe de {{count}} pontos etiquetados",
+    "noShots": "Ainda não há golpes etiquetados. Marque em L3 ou use o modo de etiquetagem no separador Pontos.",
+    "playerShot": "Jogador · golpe",
+    "winners": "Winners",
+    "errors": "Erros",
+    "court": "Campo",
+    "won": "Pontos ganhos",
+    "lost": "Pontos perdidos",
+    "heatmapLabel": "{{name}}, {{mode}} por zona: {{counts}}",
+    "zonesCaption": "{{mode}} por zona (rede, transição, fundo; drive e revés)",
+    "player": "Jogador",
+    "serveReturn": "Serviço e resposta",
+    "serveCaption": "Pontos no serviço e na resposta",
+    "servePoints": "Serviço ganho",
+    "aces": "Ases",
+    "doubleFaults": "Duplas faltas",
+    "returnPoints": "Resposta ganha",
+    "notEnough": "Dados insuficientes",
+    "noPositions": "Defina as posições (drive e revés) no menu do marcador para saber quem recebeu cada ponto."
   }
 }

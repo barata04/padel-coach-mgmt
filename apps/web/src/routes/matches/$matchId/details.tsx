@@ -1,5 +1,6 @@
 // Match detail (S3c §3.3): the header with both pairs and the result, a Summary with a one-line
 // description built by fixed rules, the point-by-point log, and the match's actions.
+import { tagLabel } from "@padel-coach-mgmt/contracts";
 import type { Team } from "@padel-coach-mgmt/scoring-engine";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -17,17 +18,20 @@ import { useTranslation } from "react-i18next";
 import { Chip, initialsOf, ListCard, PairBar } from "@/components/courtside/bits";
 import { DeleteMatchButton } from "@/components/DeleteMatchButton";
 import { ShareLiveDialog } from "@/components/live/ShareLiveDialog";
-import type { TagTarget } from "@/components/scoring/L2Strip";
+
+import { CoachStats } from "@/components/stats/CoachStats";
 import { MatchStats } from "@/components/stats/MatchStats";
+import { TagMode } from "@/components/stats/TagMode";
 import { TagPointDialog } from "@/components/stats/TagPointDialog";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
 import { annotatePoint, exportMatch } from "@/db/repo";
 import { presetOf, setText } from "@/domain/format";
 import { type Description, describeMatch, type PointLog, pointLog } from "@/domain/insights";
-import { reportOf } from "@/domain/report";
+import { coachOf, reportOf } from "@/domain/report";
 import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { type MatchView, useMatch } from "@/hooks/useMatch";
+import { useTagFlow, type WriteTag } from "@/hooks/useTagFlow";
 import { shortDate, timeOf } from "@/lib/dates";
 import { downloadJson } from "@/lib/download";
 import { cn } from "@/lib/utils";
@@ -89,7 +93,10 @@ function MatchDetail() {
       >
         {tab === "summary" && <Summary view={view} log={log} />}
         {tab === "stats" && (
-          <MatchStats report={reportOf(view.match, view.events)} names={view.names} />
+          <>
+            <MatchStats report={reportOf(view.match, view.events)} names={view.names} />
+            <CoachStats report={coachOf(view.match, view.events)} names={view.names} />
+          </>
         )}
         {tab === "points" && <Points view={view} log={log} />}
         <Actions view={view} />
@@ -343,8 +350,12 @@ function Tile({ label, value, big }: { label: string; value: string; big?: boole
 }
 
 function Points({ view, log }: { view: MatchView; log: PointLog }) {
-  const { t } = useTranslation();
-  const [tagging, setTagging] = useState<TagTarget | null>(null);
+  const { t, i18n } = useTranslation();
+  const write: WriteTag = (tag, l3) =>
+    void annotatePoint(db, view.match.id, tag.eventId, tag.outcome, tag.player, l3);
+  const tagFlow = useTagFlow(write);
+  const [tagMode, setTagMode] = useState(false);
+  const l3 = view.match.captureLevel === "L3";
   // Each point's latest tag, from the engine's point records (S6 D1).
   const records = new Map(view.replayed.points.map((p) => [p.eventId, p]));
   const canTag = view.scoredHere;
@@ -354,8 +365,24 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
     );
   }
   const sets = [...new Set(log.points.map((p) => p.setIndex))].reverse();
+  if (tagMode) {
+    return (
+      <TagMode
+        points={view.replayed.points}
+        names={view.names}
+        write={write}
+        onExit={() => setTagMode(false)}
+      />
+    );
+  }
   return (
     <>
+      {canTag && (
+        <Button variant="outline" className="self-start" onClick={() => setTagMode(true)}>
+          <TagIcon />
+          {t("l3.tagMode")}
+        </Button>
+      )}
       {sets.map((setIndex) => (
         <section
           key={setIndex}
@@ -408,6 +435,10 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
                             <span className="rounded-md bg-lime/30 px-1.5 py-0.5 font-semibold text-[11px]">
                               {t(`l2.outcome.${outcome}`)}
                               {by ? ` · ${view.names[by]}` : ""}
+                              {record?.detail?.shotType
+                                ? ` · ${tagLabel(record.detail.shotType, i18n.language)}`
+                                : ""}
+                              {record?.detail?.zone ? ` · ${record.detail.zone}` : ""}
                             </span>
                           )}
                           {canTag && record && (
@@ -416,10 +447,11 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
                               size="sm"
                               aria-label={t("l2.tagPoint", { n: record.index + 1 })}
                               onClick={() =>
-                                setTagging({
+                                tagFlow.open({
                                   eventId: record.eventId,
                                   winner: record.winner,
                                   server: record.server,
+                                  ...(l3 ? { l3: true } : {}),
                                 })
                               }
                             >
@@ -444,14 +476,7 @@ function Points({ view, log }: { view: MatchView; log: PointLog }) {
           </ListCard>
         </section>
       ))}
-      <TagPointDialog
-        target={tagging}
-        names={view.names}
-        onOpenChange={(o) => !o && setTagging(null)}
-        onSave={(outcome, byPlayer) => {
-          if (tagging) void annotatePoint(db, view.match.id, tagging.eventId, outcome, byPlayer);
-        }}
-      />
+      <TagPointDialog flow={tagFlow} names={view.names} />
     </>
   );
 }

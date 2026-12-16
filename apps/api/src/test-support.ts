@@ -93,6 +93,7 @@ export interface TestApiOptions {
   readonly limits?: Partial<StreamLimits>;
   /** `true`: enqueue and work jobs; `"enqueue"`: enqueue only, so a test runs them itself. */
   readonly jobs?: boolean | "enqueue";
+  readonly tournamentStream?: { heartbeatMs: number; debounceMs: number };
 }
 
 export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> {
@@ -122,6 +123,7 @@ export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> 
     live,
     streamSettings,
     ...(jobs ? { jobs } : {}),
+    ...(opts.tournamentStream ? { tournamentStream: opts.tournamentStream } : {}),
   });
   const helpers = ((await auth.$context) as unknown as { test: TestHelpers }).test;
   let ownerHeaders: Headers | undefined;

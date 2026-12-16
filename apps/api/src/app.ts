@@ -9,8 +9,9 @@ import type { Jobs } from "./jobs/summaries.ts";
 import type { LiveHub } from "./live/hub.ts";
 import { DEFAULT_STREAM_SETTINGS, type StreamSettings } from "./live/stream.ts";
 import { log } from "./log.ts";
-import { liveRoutes } from "./routes/live.ts";
+import { clientKey, liveRoutes } from "./routes/live.ts";
 import { syncRoutes } from "./routes/sync.ts";
+import { type TournamentStreamSettings, tournamentRoutes } from "./routes/tournaments.ts";
 
 export interface AppDeps {
   readonly db: Db;
@@ -26,6 +27,7 @@ export interface AppDeps {
   readonly jobs?: Jobs;
   /** Overrides for tests (page size, heartbeat, end delay). */
   readonly streamSettings?: StreamSettings;
+  readonly tournamentStream?: TournamentStreamSettings;
 }
 
 /**
@@ -79,6 +81,18 @@ export function createApp(deps?: AppDeps) {
           env: deps.env,
           live: deps.live,
           streamSettings: deps.streamSettings ?? DEFAULT_STREAM_SETTINGS,
+        }),
+      );
+      app.route(
+        "/api",
+        tournamentRoutes({
+          db: deps.db,
+          auth: deps.auth,
+          env: deps.env,
+          live: deps.live,
+          clientKey: (c) =>
+            clientKey(c.req.header(deps.env.CLIENT_IP_HEADER), deps.env.CLIENT_IP_HEADER),
+          ...(deps.tournamentStream ? { settings: deps.tournamentStream } : {}),
         }),
       );
     }

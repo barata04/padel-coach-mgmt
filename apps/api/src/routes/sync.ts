@@ -16,6 +16,9 @@ import {
   PushRequest,
   PushResponse,
   SummariesResponse,
+  TournamentSaved,
+  TournamentsPage,
+  TournamentUpload,
 } from "@padel-coach-mgmt/contracts";
 import {
   type Db,
@@ -27,7 +30,9 @@ import {
   pushEvents,
   saveMatch,
   savePlayer,
+  saveTournament,
   takeOver,
+  tournamentsChangedSince,
 } from "@padel-coach-mgmt/db";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
@@ -123,6 +128,29 @@ const getMatches = createRoute({
     200: json(MatchesPage, "Matches changed since the cursor, with lease and last seq"),
     ...errors,
   },
+});
+
+// ---------- tournaments (S8a): one document each, last write wins (S8 B2) ----------
+
+const putTournament = createRoute({
+  method: "put",
+  path: "/tournaments/{id}",
+  tags: ["sync"],
+  security,
+  request: {
+    params: Params,
+    body: { content: { "application/json": { schema: TournamentUpload } } },
+  },
+  responses: { 200: json(TournamentSaved, "Applied, or the server's copy is as new"), ...errors },
+});
+
+const getTournaments = createRoute({
+  method: "get",
+  path: "/tournaments",
+  tags: ["pull"],
+  security,
+  request: { query: PageQuery },
+  responses: { 200: json(TournamentsPage, "Tournaments changed since the cursor"), ...errors },
 });
 
 /** Events per page when pulling a match's log. */
@@ -240,6 +268,8 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env; jobs?: Jobs }) 
       court: m.court ?? null,
       scheduledAt: m.scheduledAt ?? null,
       captureLevel: m.captureLevel ?? "L1",
+      tournamentId: m.tournamentId ?? null,
+      fixtureId: m.fixtureId ?? null,
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
       deletedAt: m.deletedAt ?? null,
@@ -351,6 +381,27 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env; jobs?: Jobs }) 
       scheduledAt,
     }));
     return c.json({ items, cursor: page.cursor, more: page.more }, 200);
+  });
+
+  app.openapi(putTournament, async (c) => {
+    const { id } = c.req.valid("param");
+    const t = c.req.valid("json");
+    const r = await saveTournament(deps.db, c.var.ownerId, { id, ...t });
+    if (r === "forbidden") {
+      return fail(c, 403, { code: "FORBIDDEN", message: "Not your tournament" });
+    }
+    return c.json({ result: r }, 200);
+  });
+
+  app.openapi(getTournaments, async (c) => {
+    const page = await tournamentsChangedSince(
+      deps.db,
+      c.var.ownerId,
+      c.req.valid("query").after ?? null,
+    );
+    // Stored documents passed the upload schema, so they still match it.
+    const items = page.items as unknown as TournamentsPage["items"];
+    return c.json({ items: [...items], cursor: page.cursor, more: page.more }, 200);
   });
 
   app.openapi(getEvents, async (c) => {

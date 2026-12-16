@@ -31,6 +31,7 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-023 | Repo tooling & licence | **Accepted** (2026-12-15) | Biome, Turborepo, mise, Conventional Commits + commitlint, no versioning (SHA tags), Lefthook, **AGPL-3.0-only**. See `specs/S0-foundations.md` §4 |
 | ADR-024 | Scorer lease claimed at match creation | **Accepted** (2026-12-15) | The device that creates a match holds its lease; only a takeover needs the network. Amends ADR-004. See `ADR-024-lease-claimed-at-creation.md` |
 | ADR-025 | API origin | **Accepted** (2026-12-15) | The API is served under `/api` on the web app's origin (Vite proxy in dev, Caddy in prod): first-party cookies, one passkey domain, no CORS. See `ADR-025-api-same-origin.md` |
+| ADR-026 | Public live links | **Accepted** (Claude, delegated, 2026-12-16) | Public scoreboard and overlay use a revocable share id (`/api/live/:shareId`); the owner's stream keeps ADR-007's path. Amends ADR-007's public path only. See `ADR-026-public-live-links.md` |
 
 ## Slice decisions
 
@@ -44,6 +45,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S3c — UI refresh (Courtside) | `specs/S3c-ui-refresh.md` §6 (D1–D10); D1 and D7 amend S2 D4 | 2026-12-16 |
 | S3c — decisions while building (delegated to Claude) | `specs/S3c-ui-refresh.md` §8 (B1–B12) | 2026-12-16 |
 | S4a/S4b — Deploy (delegated to Claude) | `specs/S4-deploy.md` §6 (D1–D16); D11 adjusts ADR-010 retention within its "adjustable" clause | 2026-12-16 |
+| S5 — Live broadcast (delegated to Claude) | `specs/S5-live-broadcast.md` §5 (D1–D12); D1 recorded as ADR-026 | 2026-12-16 |
 
 ## Template
 

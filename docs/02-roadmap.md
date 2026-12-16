@@ -13,7 +13,7 @@
 | **S3c — UI refresh (Courtside)** | The Courtside look from the owner's design session: tokens and fonts, tab bar / sidebar shell, Home, Matches, Match detail, New match, Players with profile data, Profile, dark scorer | Every current flow still works at all three viewports, in both themes and PT + EN, with the new screens and contrast tests green | `specs/S3c-ui-refresh.md` |
 | **S4a — Production, releases, backups** | OpenTofu Hetzner env, edge Caddy, release pipeline (sign, verify, rollout), WAL-G backups with a restore test | Prod reachable over HTTPS; restore test green | `specs/S4-deploy.md` (§7 S4a) |
 | **S4b — Observability & magic links** | OTel → Grafana Cloud, Faro, Telegram alerts as code, magic links via SES | Traces visible; an alert reaches Telegram | `specs/S4-deploy.md` (§7 S4b) |
-| **S5 — Live broadcast** | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | _to write_ |
+| **S5 — Live broadcast** | SSE streams, public scoreboard, OBS overlay | Overlay works in OBS on a real stream; reconnects replay without gaps | `specs/S5-live-broadcast.md` |
 | **S6 — Milestone analytics** | pg-boss jobs, set/match summary cards, L2 capture | Summary appears at the end of each set | _to write_ |
 | **S7 — AWS on-demand** | OpenTofu AWS env + up/down workflows with guardrails | `aws-ondemand.yml up` → working app → `down` leaves nothing behind | _to write_ |
 | **S8 — Tournaments** | Groups + knockout; then Americano/Mexicano | A club tournament run end-to-end | _to write_ |

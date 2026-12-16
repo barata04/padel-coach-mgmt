@@ -61,6 +61,7 @@ async function syncPlayers(db: AppDB, api: ApiCall, device: string) {
         preferredSide: p.preferredSide ?? null,
         dominantHand: p.dominantHand ?? null,
         club: p.club ?? null,
+        mergedInto: p.mergedInto ?? null,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
         deletedAt: p.deletedAt ?? null,

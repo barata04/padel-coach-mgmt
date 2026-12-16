@@ -119,6 +119,7 @@ run("pull and takeover against Postgres (S3b)", () => {
         preferredSide: null,
         dominantHand: null,
         club: null,
+        mergedInto: null,
         createdAt: T0,
         updatedAt: T1,
         deletedAt: T1,

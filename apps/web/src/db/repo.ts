@@ -130,6 +130,24 @@ export async function createPlayer(db: AppDB, details: PlayerDetails): Promise<L
   return player;
 }
 
+/**
+ * Merges a player into another (S9 D11): an alias that every derived view resolves. Matches and
+ * events keep the original id, so unmerging restores everything. Syncs like any player edit.
+ */
+export async function mergePlayer(db: AppDB, id: string, into: string | null): Promise<void> {
+  if (id === into) return;
+  await db.transaction("rw", db.players, async () => {
+    const p = await db.players.get(id);
+    if (!p) return;
+    const { mergedInto: _m, ...rest } = p;
+    await db.players.put({
+      ...rest,
+      ...(into ? { mergedInto: into } : {}),
+      updatedAt: nextVersion(p.updatedAt),
+    });
+  });
+}
+
 /** Replaces a player's name, guest flag and profile; a field left empty is cleared. */
 export async function updatePlayer(db: AppDB, id: string, details: PlayerDetails): Promise<void> {
   await db.transaction("rw", db.players, async () => {

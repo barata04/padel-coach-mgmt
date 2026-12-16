@@ -19,7 +19,9 @@ score = events.reduce(applyEvent, initialState(matchFormat))
 ## 2. Entities
 
 ### Player
-`id, displayName, fullName?, dominantHand (L/R), preferredSide (drive|reves|both), level?, club?, photoUrl?, isGuest, createdAt`
+`id, displayName, fullName?, dominantHand (L/R), preferredSide (drive|reves|both), level?, club?, photoUrl?, isGuest, mergedInto?, createdAt`
+
+`mergedInto` is a merge alias (S9 D11): the player counts as that one in every derived view, and is left out of the players list. Matches and events keep the original id, so removing the alias unmerges.
 
 Since S3c (D2), all optional: `level` is 1.0–7.0 in steps of 0.5; `preferredSide` `drive` = right side, `reves` = left side; `photoUrl` is not built yet.
 

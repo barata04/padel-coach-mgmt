@@ -22,6 +22,8 @@ const ProfileOnWire = {
   preferredSide: PlayerProfileFields.preferredSide.nullable().optional(),
   dominantHand: PlayerProfileFields.dominantHand.nullable().optional(),
   club: PlayerProfileFields.club.nullable().optional(),
+  /** S9 D11: null unmerges. */
+  mergedInto: Id.nullable().optional(),
 };
 
 export const PlayerUpload = z.object({
@@ -125,6 +127,7 @@ export const PulledPlayer = z.object({
   preferredSide: PlayerProfileFields.preferredSide.nullable(),
   dominantHand: PlayerProfileFields.dominantHand.nullable(),
   club: z.string().nullable(),
+  mergedInto: z.string().nullish(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   deletedAt: IsoDateTime.nullable(),

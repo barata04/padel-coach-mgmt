@@ -123,3 +123,16 @@ The owner delegated these on 2026-12-16; they are open to review in the pull req
 | B9 | Pressure points | Break, set, match and decisive points the player served or received. |
 | B10 | Coach stats layout | The Stats tab adds the Shots table (winners and errors per player and shot), the Court heatmaps (one per player, switchable between won and lost, with a zone table), and the Serve & return table. Return shows "Not enough data" without positions. |
 
+## 8. Decisions made while building S9b (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| E1 | The merge alias | A nullable `mergedInto` (a player id) on the player, in the contracts, the `players` table (migration `0007_player_merge`), the upload and the pull. It syncs like any player edit (last write wins), and null unmerges. A player can't be merged into itself; chains resolve to the last player, and a loop stops where it repeats. |
+| E2 | Where aliases resolve | When a match is replayed into facts, so every view (Players list, player, teams, head to head) counts the alias as the player. A merged player leaves the Players list; their page still opens, says whom they were merged into, and offers Unmerge. |
+| E3 | Match facts | Each started match is replayed once into facts: who played on each side, the winner, points, sets, serve and pressure points per side, and serve, return, winners and errors per player. Matches that never started, deleted matches and refused events are left out; a log that fails to replay is skipped rather than failing the page. |
+| E4 | The worker | One module worker (`new Worker(new URL(…), { type: "module" })`, no new dependency) replays every match on each change to the store; the pages filter and aggregate the facts on the main thread, which is cheap. Tests without workers compute inline. The 200-match budget is tested in `packages/analytics`; CI allows 1.5 s for slow runners. |
+| E5 | Record and form | Win rate is wins over finished matches with a winner; form is the last five of those, newest first. Unfinished matches count in Matches only. |
+| E6 | Trends | Points won % per month for the player's side; serve and return % from the player's own points (return needs positions, S9a); winners and errors per tagged (L2 or L3) match. |
+| E7 | Navigation | Player rows open the player page, where Edit opens the S3c form. Players has links to Teams and Head to head. A partner leads to the pair's page, an opponent to head to head; a pair's opponent leads to head to head between the pairs. Head to head keeps its sides in the URL (`/h2h?x=…&y=…`, comma-separated ids). |
+| E8 | i18n key types | With S9b's strings, i18next's key types got too deep for TypeScript where a helper typed `t` from `useTranslation`; those helpers now take i18next's `TFunction`. A separate namespace doesn't help, because the key types include every namespace. |

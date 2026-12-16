@@ -86,6 +86,7 @@ async function applyPlayers(db: AppDB, items: readonly PulledPlayer[]) {
       ...(p.preferredSide ? { preferredSide: p.preferredSide } : {}),
       ...(p.dominantHand ? { dominantHand: p.dominantHand } : {}),
       ...(p.club ? { club: p.club } : {}),
+      ...(p.mergedInto ? { mergedInto: p.mergedInto } : {}),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
       ...(p.deletedAt ? { deletedAt: p.deletedAt } : {}),

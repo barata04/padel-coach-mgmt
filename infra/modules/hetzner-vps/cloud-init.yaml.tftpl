@@ -1,0 +1,145 @@
+#cloud-config
+# Server bootstrap (ADR-010 §2, S4 §2): hardening, Docker, the deploy user and the backup timer.
+# Rendered by OpenTofu; shell variables are escaped as $${...}.
+
+users:
+  - name: ${admin_user}
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${admin_ssh_public_key}
+  # Deploys only: the key runs deploy.sh and nothing else (S4 D7).
+  - name: deploy
+    shell: /bin/sh
+    lock_passwd: true
+    ssh_authorized_keys:
+      - command="/srv/app/deploy.sh",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ${deploy_ssh_public_key}
+
+disable_root: true
+ssh_pwauth: false
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - jq
+  - nftables
+  - unattended-upgrades
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-padel.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AuthenticationMethods publickey
+      MaxAuthTries 3
+      X11Forwarding no
+      AllowUsers ${admin_user} deploy
+
+  # Host firewall in addition to Hetzner's: rate-limits new SSH connections (S4 D7).
+  - path: /etc/nftables.conf
+    permissions: "0644"
+    content: |
+      #!/usr/sbin/nft -f
+      flush ruleset
+      table inet filter {
+        chain input {
+          type filter hook input priority 0; policy drop;
+          ct state established,related accept
+          ct state invalid drop
+          iif lo accept
+          meta l4proto { icmp, ipv6-icmp } accept
+          tcp dport 22 ct state new limit rate over 10/minute burst 20 packets drop
+          tcp dport 22 accept
+          tcp dport 443 accept
+        }
+        chain forward {
+          type filter hook forward priority 0; policy accept;
+        }
+      }
+
+  - path: /etc/apt/apt.conf.d/52padel-unattended
+    permissions: "0644"
+    content: |
+      Unattended-Upgrade::Origins-Pattern { "origin=Debian,codename=$${distro_codename}-security"; };
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+
+  # The first copy of deploy.sh; later releases replace it with `deploy.sh put deploy.sh`.
+  - path: /srv/app/deploy.sh
+    permissions: "0755"
+    encoding: b64
+    content: ${deploy_script_b64}
+
+  # Settings for compose.prod.yaml that aren't secrets; deploy.sh adds the image digests.
+  - path: /srv/app/config.env
+    permissions: "0644"
+    content: |
+      APP_HOST=${app_host}
+      TLS_MODE=cloudflare
+      TRUSTED_PROXIES=${trusted_proxies}
+      PGDATA_DIR=/srv/pgdata/postgres
+
+  - path: /etc/systemd/system/padel-backup.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Daily WAL-G base backup and retention (S4 §3.3)
+      After=docker.service
+      Requires=docker.service
+      [Service]
+      Type=oneshot
+      WorkingDirectory=/srv/app
+      ExecStart=/usr/bin/docker compose -f compose.prod.yaml exec -T -u postgres postgres backup-push
+
+  - path: /etc/systemd/system/padel-backup.timer
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Daily WAL-G base backup
+      [Timer]
+      OnCalendar=${backup_on_calendar}
+      Persistent=true
+      RandomizedDelaySec=300
+      [Install]
+      WantedBy=timers.target
+
+runcmd:
+  - [systemctl, enable, --now, nftables]
+  - [systemctl, restart, ssh]
+  # Docker Engine and the Compose plugin from Docker's Debian repository.
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  - >-
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc]
+    https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable"
+    > /etc/apt/sources.list.d/docker.list
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  - usermod -aG docker deploy
+  # docker-rollout (zero-downtime API deploys) and cosign (signature checks), by checksum.
+  - mkdir -p /usr/local/lib/docker/cli-plugins
+  - curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-rollout https://raw.githubusercontent.com/wowu/docker-rollout/${rollout_version}/docker-rollout
+  - echo "${rollout_sha256}  /usr/local/lib/docker/cli-plugins/docker-rollout" | sha256sum -c -
+  - chmod 0755 /usr/local/lib/docker/cli-plugins/docker-rollout
+  - >-
+    arch=$(dpkg --print-architecture);
+    case "$arch" in amd64) sum=${cosign_sha256_amd64} ;; arm64) sum=${cosign_sha256_arm64} ;; esac;
+    curl -fsSL -o /usr/local/bin/cosign https://github.com/sigstore/cosign/releases/download/${cosign_version}/cosign-linux-$arch &&
+    echo "$sum  /usr/local/bin/cosign" | sha256sum -c - && chmod 0755 /usr/local/bin/cosign
+  # The database volume: wait for it, mount it by id, and create the data directory only on it,
+  # so Postgres can never start on the root disk by mistake.
+  - mkdir -p /srv/pgdata
+  - >-
+    dev=/dev/disk/by-id/scsi-0HC_Volume_${volume_id};
+    for i in $(seq 1 300); do [ -e "$dev" ] && break; sleep 1; done;
+    echo "$dev /srv/pgdata ext4 discard,nofail,defaults 0 2" >> /etc/fstab &&
+    mount /srv/pgdata && mountpoint -q /srv/pgdata && mkdir -p /srv/pgdata/postgres
+  - chown -R deploy:deploy /srv/app
+  - chmod 0750 /srv/app
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, padel-backup.timer]

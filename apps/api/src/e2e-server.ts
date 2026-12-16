@@ -59,8 +59,9 @@ root.post("/api/e2e/sign-in", async (ctx) => {
   return ctx.json({ ok: true });
 });
 root.post("/api/e2e/reset-owner", async (ctx) => {
+  // Passkeys only: deleting sessions too would sign out the other e2e tests running alongside,
+  // and the auth test starts in a fresh browser context anyway.
   await database.pool.query("delete from passkey");
-  await database.pool.query(`delete from session`);
   await issueSetupTokenIfNeeded(database.db, env);
   return ctx.json({ ok: true });
 });

@@ -1,6 +1,6 @@
 # 01 — Domain Model
 
-> Status: **DRAFT v0.1**. Core principle (section 1) Accepted as ADR-001; names and fields are still up for discussion.
+> Status: **v0.2** (2026-12-16). Core principle (section 1) Accepted as ADR-001. The open questions in §6 were answered by slice decisions (S3 D7, S9 D2, D3 and D11); the S9 answers were made by Claude on the owner's behalf (delegated 2026-12-16). Fields keep evolving with each slice's spec.
 
 ## 1. Core principle: the point log is the source of truth
 
@@ -79,9 +79,14 @@ Event types (initial set):
 
 The engine emits milestone signals when replaying the log: `GameEnded`, `SetEnded`, `TieBreakStarted`, `MatchEnded`, plus the "pressure moment" flags (break point, Star/Golden point, set point, match point). Analytics jobs subscribe to these.
 
-## 6. Open questions
+## 6. Answered questions
 
-- Q1: Do we track the receiver individually (needed for return stats), or derive it from the serve side?
-- Q2: Are players global (shared across all my matches) or per-club? (Leaning towards global.)
-- Q3: Guest players: quick-create with just a name, merge later?
-- Q4: For L3, which shot taxonomy? (Proposal in a later doc; your coaching vocabulary should drive it.)
+- Q1, the receiver: **derived** from each pair's positions (`PositionsSet { team, drive, reves }`, at the start and at set starts) and the point number in the game. The explicit receiver on a decisive point still wins. See S9 D2.
+- Q2, global or per-club players: **global** to the owner's account. See S3 D7 (owner, 2026-12-15).
+- Q3, guests: quick-created with a name and the guest flag (S3 D7); **merged later through aliases**, never by editing events. See S9 D11.
+- Q4, the L3 shot taxonomy: a **versioned list (v1)** by family, with stable codes and PT and EN labels; the owner's coaching vocabulary can revise it in a later version. Zones: six per half, where the shot was hit from. See S9 D3 and D4.
+
+Later additions from slice specs:
+- `PointAnnotated` (S6 D1), `PositionsSet` (S9 D2).
+- A `points_race` match format for Americano and Mexicano (S8 D11).
+- `Match.shareId` (ADR-026); `Tournament.shareId` (S8 D9); `Player.aliasOf` (S9 D11).

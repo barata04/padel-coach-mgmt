@@ -1,6 +1,7 @@
 // Tournaments on the wire and on the device (S8a). The draw is one document per tournament
 // (S8 B-row): its shape is @padel-coach-mgmt/tournaments' Draw, checked at compile time below.
 // Results live on the fixtures' matches (ADR-001); only result-only scores are in the draw.
+import type * as Engine from "@padel-coach-mgmt/scoring-engine";
 import type * as T from "@padel-coach-mgmt/tournaments";
 import { z } from "zod";
 import { Id, IsoDateTime, MatchFormat } from "./match.ts";
@@ -91,7 +92,7 @@ export const TournamentFields = z.object({
 });
 export type TournamentRecord = Omit<z.infer<typeof TournamentFields>, "draw" | "matchFormat"> & {
   readonly draw: T.Draw | null;
-  readonly matchFormat: z.infer<typeof MatchFormat>;
+  readonly matchFormat: Engine.MatchFormat;
 };
 
 export const TournamentUpload = TournamentFields.omit({ id: true }).extend({

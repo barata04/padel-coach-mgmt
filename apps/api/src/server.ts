@@ -3,6 +3,7 @@ import { createDatabase } from "@padel-coach-mgmt/db";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadEnv } from "./env.ts";
+import { createJobs } from "./jobs/summaries.ts";
 import { createLiveHub } from "./live/hub.ts";
 import { log } from "./log.ts";
 import { createSmtpMailer } from "./mailer.ts";
@@ -24,6 +25,9 @@ const live = createLiveHub(env.DATABASE_URL, {
   maxPerClient: env.LIVE_MAX_PER_IP,
 });
 await live.start();
+// Workers run in-process (ADR-021); the migrate step created the queue beforehand (S6 D6).
+const jobs = createJobs(env.DATABASE_URL, database.db, log);
+await jobs.start();
 
 const setupToken = await issueSetupTokenIfNeeded(database.db, env);
 if (setupToken) {
@@ -41,6 +45,7 @@ const server = serve(
       draining: () => draining,
       magicLinks: mailer !== null,
       live,
+      jobs,
     }).fetch,
     port: env.PORT,
   },
@@ -60,6 +65,8 @@ async function shutdown(signal: string) {
   await new Promise((r) => setTimeout(r, env.SHUTDOWN_DRAIN_SECONDS * 1000));
   // Open streams would keep the server from closing: end them; clients reconnect elsewhere.
   await live.close();
+  // Finishes the job in hand; an unfinished one is retried by another instance.
+  await jobs.stop();
   server.close(async (err) => {
     await database.close();
     await telemetry.shutdown();

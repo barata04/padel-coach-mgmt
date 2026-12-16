@@ -28,6 +28,7 @@
     "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
     "@opentelemetry/semantic-conventions": "1.45.0",
+    "@padel-coach-mgmt/analytics": "workspace:*",
     "@padel-coach-mgmt/contracts": "workspace:*",
     "@padel-coach-mgmt/db": "workspace:*",
     "@padel-coach-mgmt/scoring-engine": "workspace:*",
@@ -35,6 +36,7 @@
     "hono": "5.0.3",
     "nodemailer": "10.6.7",
     "pg": "8.23.1",
+    "pg-boss": "12.42.1",
     "zod": "catalog:"
   },
   "devDependencies": {

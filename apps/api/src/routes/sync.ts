@@ -15,11 +15,13 @@ import {
   type PulledMatch,
   PushRequest,
   PushResponse,
+  SummariesResponse,
 } from "@padel-coach-mgmt/contracts";
 import {
   type Db,
   getLease,
   listEvents,
+  listSummaries,
   matchesChangedSince,
   playersChangedSince,
   pushEvents,
@@ -32,6 +34,7 @@ import { createMiddleware } from "hono/factory";
 import type { Auth } from "../auth.ts";
 import { validateWithEngine } from "../engine-check.ts";
 import type { Env } from "../env.ts";
+import { type Jobs, summariesAffected } from "../jobs/summaries.ts";
 
 type Vars = { Variables: { ownerId: string; deviceId: string } };
 
@@ -147,6 +150,18 @@ const getEvents = createRoute({
   },
 });
 
+const getSummaries = createRoute({
+  method: "get",
+  path: "/matches/{id}/summaries",
+  tags: ["pull"],
+  security,
+  request: { params: Params },
+  responses: {
+    200: json(SummariesResponse, "The match's stored set and match summaries (S6 §3)"),
+    ...errors,
+  },
+});
+
 const getLeaseRoute = createRoute({
   method: "get",
   path: "/matches/{id}/lease",
@@ -168,7 +183,7 @@ const postTakeover = createRoute({
   },
 });
 
-export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
+export function syncRoutes(deps: { db: Db; auth: Auth; env: Env; jobs?: Jobs }) {
   // ADR-010 sync metrics (S4 §3.5). Created here, after telemetry has started.
   const meter = metrics.getMeter("padel-api/sync");
   const batchSize = meter.createHistogram("padel.sync.batch.events", {
@@ -224,6 +239,7 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
       venue: m.venue ?? null,
       court: m.court ?? null,
       scheduledAt: m.scheduledAt ?? null,
+      captureLevel: m.captureLevel ?? "L1",
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
       deletedAt: m.deletedAt ?? null,
@@ -263,6 +279,12 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
         clientCreatedAt: e.createdAt,
       })),
       validate: validateWithEngine,
+      // Same transaction as the events (ADR-021): no job without them, none lost with them.
+      afterAccept: async ({ format, before, accepted, exec }) => {
+        if (deps.jobs && summariesAffected(format, before, accepted)) {
+          await deps.jobs.enqueueSummaries(exec, id);
+        }
+      },
     });
     switch (r.kind) {
       case "match_not_found":
@@ -295,6 +317,12 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
     }
   });
 
+  app.openapi(getSummaries, async (c) => {
+    const items = await listSummaries(deps.db, c.var.ownerId, c.req.valid("param").id);
+    if (!items) return fail(c, 404, { code: "MATCH_NOT_FOUND", message: "No such match" });
+    return c.json({ items: items as SummariesResponse["items"] }, 200);
+  });
+
   app.openapi(getPlayers, async (c) => {
     const page = await playersChangedSince(
       deps.db,
@@ -315,6 +343,7 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
       // Stored formats and contexts passed the upload schema, so they still match it.
       format: m.format as PulledMatch["format"],
       context: m.context as PulledMatch["context"],
+      captureLevel: m.captureLevel as PulledMatch["captureLevel"],
       pairA: [players[0], players[1]] as [string, string],
       pairB: [players[2], players[3]] as [string, string],
       venue,

@@ -6,8 +6,10 @@ import { testUtils } from "better-auth/plugins";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import { createJobs, type Jobs, migrateJobs } from "./jobs/summaries.ts";
 import { createLiveHub, type LiveHub, type StreamLimits } from "./live/hub.ts";
 import { DEFAULT_STREAM_SETTINGS, type StreamSettings } from "./live/stream.ts";
+import { log } from "./log.ts";
 import type { Mail } from "./mailer.ts";
 
 export const OWNER = "owner@example.test";
@@ -53,6 +55,8 @@ export interface TestApi {
   ownerHeaders(): Headers;
   /** This instance's LISTEN hub (S5). */
   readonly live: LiveHub;
+  /** Background jobs, when started with `{ jobs: true }` or `{ jobs: "enqueue" }` (S6). */
+  readonly jobs: Jobs | undefined;
   /** Stops the hub and drops the database. */
   close(): Promise<void>;
   request: Client;
@@ -86,6 +90,8 @@ export interface TestApiOptions {
   readonly magicLinks?: boolean;
   readonly streamSettings?: Partial<StreamSettings>;
   readonly limits?: Partial<StreamLimits>;
+  /** `true`: enqueue and work jobs; `"enqueue"`: enqueue only, so a test runs them itself. */
+  readonly jobs?: boolean | "enqueue";
 }
 
 export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> {
@@ -98,7 +104,24 @@ export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> 
   const streamSettings = { ...DEFAULT_STREAM_SETTINGS, ...opts.streamSettings };
   const live = createLiveHub(t.url, limits);
   await live.start();
-  const app = createApp({ db: t.db, auth, env, magicLinks: Boolean(mailer), live, streamSettings });
+  let jobs: Jobs | undefined;
+  if (opts.jobs) {
+    await migrateJobs(t.url);
+    jobs = createJobs(t.url, t.db, log, {
+      work: opts.jobs === true,
+      pollingIntervalSeconds: 0.5,
+    });
+    await jobs.start();
+  }
+  const app = createApp({
+    db: t.db,
+    auth,
+    env,
+    magicLinks: Boolean(mailer),
+    live,
+    streamSettings,
+    ...(jobs ? { jobs } : {}),
+  });
   const helpers = ((await auth.$context) as unknown as { test: TestHelpers }).test;
   let ownerHeaders: Headers | undefined;
 
@@ -115,8 +138,10 @@ export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> 
     request: client(app, () => ownerHeaders),
     signIn,
     live,
+    jobs,
     ownerHeaders: () => new Headers(ownerHeaders),
     async close() {
+      await jobs?.stop();
       await live.close();
       await t.drop();
     },
@@ -124,17 +149,26 @@ export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> 
       const other = createDatabase(t.url, { max: 3 });
       const live2 = createLiveHub(t.url, limits);
       await live2.start();
+      const jobs2 = opts.jobs
+        ? createJobs(t.url, other.db, log, {
+            work: opts.jobs === true,
+            pollingIntervalSeconds: 0.5,
+          })
+        : undefined;
+      await jobs2?.start();
       const app2 = createApp({
         db: other.db,
         auth: createAuth(other.db, env),
         env,
         live: live2,
         streamSettings,
+        ...(jobs2 ? { jobs: jobs2 } : {}),
       });
       return {
         app: app2,
         request: client(app2, () => ownerHeaders),
         close: async () => {
+          await jobs2?.stop();
           await live2.close();
           await other.close();
         },

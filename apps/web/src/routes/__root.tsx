@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { UploadLocalMatches } from "@/components/sync/UploadLocalMatches";
 import { usePersistentStorage } from "@/hooks/usePersistentStorage";
@@ -15,7 +15,22 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: Root,
 });
 
+/** Public pages (S5 /live/:shareId): no account, so no sync, storage or upload prompt. */
+const isPublicPath = (path: string) => path.startsWith("/live/");
+
 function Root() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (isPublicPath(pathname)) {
+    return (
+      <main className="flex min-h-dvh flex-col">
+        <Outlet />
+      </main>
+    );
+  }
+  return <AppShell />;
+}
+
+function AppShell() {
   const theme = useSettings((s) => s.theme);
   const language = useSettings((s) => s.language);
   usePersistentStorage();

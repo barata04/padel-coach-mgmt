@@ -15,6 +15,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TabsIndexRouteImport } from './routes/_tabs/index'
 import { Route as TabsPlayersRouteImport } from './routes/_tabs/players'
 import { Route as TabsProfileRouteImport } from './routes/_tabs/profile'
+import { Route as LiveShareIdRouteImport } from './routes/live/$shareId'
 import { Route as MatchesNewRouteImport } from './routes/matches/new'
 import { Route as TabsMatchesIndexRouteImport } from './routes/_tabs/matches/index'
 import { Route as MatchesMatchIdIndexRouteImport } from './routes/matches/$matchId/index'
@@ -52,6 +53,11 @@ const TabsProfileRoute = TabsProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => TabsRoute,
+} as any)
+const LiveShareIdRoute = LiveShareIdRouteImport.update({
+  id: '/live/$shareId',
+  path: '/live/$shareId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const MatchesNewRoute = MatchesNewRouteImport.update({
   id: '/matches/new',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/players': typeof TabsPlayersRoute
   '/profile': typeof TabsProfileRoute
+  '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/players': typeof TabsPlayersRoute
   '/profile': typeof TabsProfileRoute
+  '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
   '/': typeof TabsIndexRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_tabs/players': typeof TabsPlayersRoute
   '/_tabs/profile': typeof TabsProfileRoute
+  '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
   '/_tabs/': typeof TabsIndexRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/players'
     | '/profile'
+    | '/live/$shareId'
     | '/matches/new'
     | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/players'
     | '/profile'
+    | '/live/$shareId'
     | '/matches/new'
     | '/'
     | '/matches/$matchId/details'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_tabs/players'
     | '/_tabs/profile'
+    | '/live/$shareId'
     | '/matches/new'
     | '/_tabs/'
     | '/matches/$matchId/details'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   TabsRoute: typeof TabsRouteWithChildren
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
+  LiveShareIdRoute: typeof LiveShareIdRoute
   MatchesNewRoute: typeof MatchesNewRoute
   MatchesMatchIdDetailsRoute: typeof MatchesMatchIdDetailsRoute
   MatchesMatchIdEditRoute: typeof MatchesMatchIdEditRoute
@@ -246,6 +259,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/profile'
       preLoaderRoute: typeof TabsProfileRouteImport
       parentRoute: typeof TabsRoute
+    }
+    '/live/$shareId': {
+      id: '/live/$shareId'
+      path: '/live/$shareId'
+      fullPath: '/live/$shareId'
+      preLoaderRoute: typeof LiveShareIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/matches/new': {
       id: '/matches/new'
@@ -326,6 +346,7 @@ const rootRouteChildren: RootRouteChildren = {
   TabsRoute: TabsRouteWithChildren,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
+  LiveShareIdRoute: LiveShareIdRoute,
   MatchesNewRoute: MatchesNewRoute,
   MatchesMatchIdDetailsRoute: MatchesMatchIdDetailsRoute,
   MatchesMatchIdEditRoute: MatchesMatchIdEditRoute,

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ShareLiveDialog } from "@/components/live/ShareLiveDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,9 +23,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 
-type DialogName = "end" | "settings" | "help" | null;
+export type DialogName = "end" | "settings" | "help" | "share" | null;
 
 export function MatchMenu({
+  matchId,
   open,
   onOpenChange,
   live,
@@ -36,6 +38,7 @@ export function MatchMenu({
   dialog,
   onDialogChange,
 }: {
+  matchId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   live: boolean;
@@ -63,6 +66,9 @@ export function MatchMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onDialogChange("share")}>
+            {t("share.title")}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={onExport}>{t("menu.export")}</DropdownMenuItem>
           {live && sideA && (
             <DropdownMenuItem onSelect={() => onCorrectSides(sideA === "left" ? "right" : "left")}>
@@ -88,6 +94,7 @@ export function MatchMenu({
       </DropdownMenu>
       <EndMatchDialog open={dialog === "end"} onOpenChange={close} names={names} onEnd={onEnd} />
       <SettingsDialog open={dialog === "settings"} onOpenChange={close} />
+      <ShareLiveDialog matchId={matchId} open={dialog === "share"} onOpenChange={close} />
       <ShortcutHelp open={dialog === "help"} onOpenChange={close} />
     </>
   );

@@ -1,0 +1,174 @@
+/* The OBS overlay (S5 §4): transparent, sized for a 1920×1080 source, scaled by ?scale=. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+
+:root {
+  --lime: #c8f03c;
+  --on-lime: #0b1220;
+  --bg: rgba(11, 18, 32, 0.92);
+  --raised: #1b2436;
+  --text: #f4f5f7;
+  --muted: #a9b1bf;
+  --scale: 1;
+}
+.light {
+  --bg: rgba(255, 255, 255, 0.94);
+  --raised: #e9edf3;
+  --text: #0b1220;
+  --muted: #4b5565;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+body {
+  width: 1920px;
+  height: 1080px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  color: var(--text);
+}
+#overlay {
+  position: absolute;
+  transform: scale(var(--scale));
+}
+.bug.tl {
+  top: 48px;
+  left: 48px;
+  transform-origin: top left;
+}
+.bug.tr {
+  top: 48px;
+  right: 48px;
+  transform-origin: top right;
+}
+.bug.bl {
+  bottom: 48px;
+  left: 48px;
+  transform-origin: bottom left;
+}
+.bug.br {
+  bottom: 48px;
+  right: 48px;
+  transform-origin: bottom right;
+}
+.bar {
+  left: 96px;
+  right: 96px;
+  bottom: 64px;
+  transform-origin: bottom center;
+}
+.hidden {
+  display: none;
+}
+
+.box {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 10px 12px;
+  min-width: 420px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.bar .box {
+  padding: 14px 20px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  font-size: 24px;
+}
+.bar .row {
+  height: 52px;
+  font-size: 30px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot.on {
+  background: var(--lime);
+}
+.name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.set {
+  min-width: 30px;
+  text-align: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.set.won {
+  color: var(--text);
+  font-weight: 700;
+}
+.games {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.points {
+  min-width: 64px;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-family: "Space Grotesk Variable", "Inter Variable", sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.points span {
+  display: inline-block;
+}
+.bump span {
+  animation: slide 250ms ease-out;
+}
+@keyframes slide {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  font-size: 15px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.badge {
+  color: var(--lime);
+  font-weight: 700;
+}
+.light .badge {
+  color: #3b5200;
+}
+.conn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.conn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a93a3;
+}

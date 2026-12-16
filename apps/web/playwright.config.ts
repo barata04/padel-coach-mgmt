@@ -3,6 +3,12 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = "http://localhost:4173";
 /** The e2e API (apps/api/src/e2e-server.ts), proxied under /api by the preview server (ADR-025). */
 const apiOrigin = "http://localhost:3100";
+/**
+ * S5 D12: a second API instance on the same database, behind its own preview, so live specs see
+ * events cross instances through LISTEN/NOTIFY as they would in production.
+ */
+export const secondURL = "http://localhost:4174";
+const secondApiOrigin = "http://localhost:3101";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -48,6 +54,21 @@ export default defineConfig({
       command: "pnpm preview",
       url: baseURL,
       env: { API_ORIGIN: apiOrigin },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Started after the first, which resets and migrates the database.
+      command: "pnpm --filter @padel-coach-mgmt/api e2e:server",
+      url: `${secondApiOrigin}/readyz`,
+      env: { PORT: "3101", APP_ORIGIN: secondURL, E2E_SECOND: "1" },
+      reuseExistingServer: !process.env.CI,
+      stdout: "pipe",
+    },
+    {
+      // The same build, served twice: Vite locks a second preview unless told otherwise.
+      command: "pnpm exec vite preview --port 4174 --strictPort --bypass-lock",
+      url: secondURL,
+      env: { API_ORIGIN: secondApiOrigin },
       reuseExistingServer: !process.env.CI,
     },
   ],

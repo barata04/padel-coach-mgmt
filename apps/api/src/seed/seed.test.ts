@@ -23,11 +23,15 @@ run("demo seed (S7)", () => {
     expect(first.events).toBeGreaterThan(100);
     expect(await seedDemo(api.t.db, OWNER)).toEqual(first);
 
-    const matches = await api.request("GET", "/api/matches");
-    expect(matches.status).toBe(200);
-    expect(matches.body.items).toHaveLength(5);
-    const finished = matches.body.items.filter((m: { lastSeq: number }) => m.lastSeq > 0);
-    expect(finished).toHaveLength(4);
+    // A pull holds back rows while any older transaction on the server is open, including other
+    // test files' in parallel: poll like a client's next pass would.
+    const pulled = async () => {
+      const matches = await api.request("GET", "/api/matches");
+      expect(matches.status).toBe(200);
+      return matches.body.items as { lastSeq: number }[];
+    };
+    await expect.poll(async () => (await pulled()).length, { timeout: 10_000 }).toBe(5);
+    expect((await pulled()).filter((m) => m.lastSeq > 0)).toHaveLength(4);
   });
 
   it("gives the load test a session the real auth accepts, and nothing else", async () => {

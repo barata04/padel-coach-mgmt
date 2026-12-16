@@ -63,3 +63,30 @@ describe("pull contracts", () => {
     expect(r.success).toBe(true);
   });
 });
+
+describe("player profile (S3c D2)", () => {
+  it("accepts a full profile, nulls and none; refuses levels off the 0.5 steps", async () => {
+    const { PlayerUpload } = await import("./sync.ts");
+    const base = {
+      displayName: "Ana",
+      isGuest: true,
+      createdAt: "2026-12-16T10:00:00.000Z",
+      updatedAt: "2026-12-16T10:00:00.000Z",
+    };
+    const full = {
+      ...base,
+      fullName: "Ana Costa",
+      level: 4.5,
+      preferredSide: "reves",
+      dominantHand: "left",
+      club: "Norte",
+    };
+    expect(PlayerUpload.safeParse(base).success).toBe(true);
+    expect(PlayerUpload.safeParse(full).success).toBe(true);
+    expect(PlayerUpload.safeParse({ ...full, club: null, level: null }).success).toBe(true);
+    for (const level of [0.5, 4.3, 7.5]) {
+      expect(PlayerUpload.safeParse({ ...full, level }).success).toBe(false);
+    }
+    expect(PlayerUpload.safeParse({ ...full, preferredSide: "left" }).success).toBe(false);
+  });
+});

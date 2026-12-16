@@ -21,6 +21,8 @@ score = events.reduce(applyEvent, initialState(matchFormat))
 ### Player
 `id, displayName, fullName?, dominantHand (L/R), preferredSide (drive|reves|both), level?, club?, photoUrl?, isGuest, createdAt`
 
+Since S3c (D2), all optional: `level` is 1.0–7.0 in steps of 0.5; `preferredSide` `drive` = right side, `reves` = left side; `photoUrl` is not built yet.
+
 ### Pair (Team)
 `id, playerA, playerB, name?`. Uniqueness on the unordered pair of players. Stats are tracked per player **and** per pair.
 

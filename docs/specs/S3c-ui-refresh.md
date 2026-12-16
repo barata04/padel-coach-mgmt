@@ -1,9 +1,9 @@
 # S3c — UI refresh (Courtside)
 
-> Status: **DRAFT** (2026-12-16). Open owner decisions in §6. Claude Code must not implement this slice until they are decided.
+> Status: **READY** (2026-12-16). The owner decided D1–D10 (§6). D1 and D2 differ from the draft's recommendation: the scorer is dark as designed (amends S2 D4), and player profile data comes in from the start. Claude Code may implement this slice.
 
 ## 1. Goal
-Give the app the "Courtside" look and structure from the owner's Claude Design session, **for the features that exist today**: a clear app shell with tabs, a calmer and more legible scorer, and screens that put the important information first. Nothing the app does today is lost. No new domain data unless D2 or D9 add it.
+Give the app the "Courtside" look and structure from the owner's Claude Design session, **for the features that exist today**: a clear app shell with tabs, a calmer and more legible scorer, and screens that put the important information first. Nothing the app does today is lost. The one new piece of domain data is the player profile (D2, §3.5).
 
 Source design: the claude.ai design canvas "Padel Coach Mgmt UI redesign" (16 boards, 2026-12-15). Baseline screenshots of the current UI: the design review page built on 2026-12-15 (36 screens at three viewports).
 
@@ -13,7 +13,7 @@ Already settled, and not reopened here:
 - ADR-015: Recharts via shadcn/ui charts, and custom SVG. No other chart library.
 - ADR-018: e2e at phone portrait, tablet landscape and laptop.
 - ADR-019: every string in PT and EN.
-- S2 D1 (fixed button sides: pair A left or on top), D3 (mis-tap protection, no confirm dialogs in play), D5 (layout rules) and D8 (keyboard shortcuts) stay as they are.
+- S2 D1 (fixed button sides: pair A left or on top), D3 (mis-tap protection, no confirm dialogs in play), D5 (layout rules) and D8 (keyboard shortcuts) stay as they are. S2 D4 is amended by D1 here (the scorer's colours) and D7 (theme options).
 
 ## 2. What the design proposes, and where each part lands
 
@@ -24,11 +24,11 @@ Already settled, and not reopened here:
 | Home dashboard | Live match, today's matches, this month's counts (D4) | Trends, court time per player: S9 |
 | Matches: day strip, All / Live / Upcoming / Results | Yes | |
 | Match detail: header, Summary, Points | Yes | |
-| Match detail: Stats tab | Only if D9 brings it forward | S6 |
+| Match detail: Stats tab | No (D9) | S6 |
 | Live score | Yes, restyled; every current flow kept (§3.4) | |
 | New match | Yes | |
-| Players list | Yes: names, guest flag, match count | Level, side, form and win rate: D2 and S9 |
-| Player detail, Teams, Team detail | No | S9 (cross-match analytics, head to head) |
+| Players list | Yes, as designed: profile data (D2, §3.5), matches played, win rate and last-5 form | |
+| Player detail, Teams, Team detail | No | S9 (cross-match analytics, partners, head to head) |
 | Tournaments, Tournament detail | No | S8 |
 | Profile and settings | Yes (D8) | Club, roles: not planned |
 | Laptop dashboard with sidebar | Yes, limited to the data in the Home row above | |
@@ -86,14 +86,16 @@ The design's sample data (a club name, "Owner · Coach", 142 matches, levels, wi
 - **New match:**
   - preset cards, with "Customise" opening the current format fields;
   - **pair slots**: Pair A and Pair B, each with two players, "vs" between them, and "Add player" with quick guest creation;
+  - each chosen player shows their level and preferred side, so the scorer can check the pairs make sense;
   - "Details · optional" (type, when, venue and court) collapsed into rows that open on tap;
   - a sticky "Create match" button that says what's missing ("Choose 1 more player to continue");
   - "Import" moves to this screen's header.
   - React Hook Form + Zod and the validation stay as they are.
-- **Players:**
-  - a searchable list with filters All, Members and Guests;
-  - avatars with initials, and the number of matches played (from the matches on the device);
-  - add a player. Level, side and form only if D2 adds the fields.
+- **Players** (D2):
+  - a searchable list with filters All, Members and Guests, sorted by win rate, matches played or name;
+  - each row: an avatar with initials, the name, level, preferred side, matches played, win rate and the last five results (won or lost), as in the design;
+  - matches, win rate and form are worked out from the finished matches on the device, and nothing derived is stored;
+  - add and edit a player with the profile fields in §3.5. A guest can still be created from a name alone and completed later.
 - **Profile** (D8):
   - identity: your name and email from the account, or "Not signed in";
   - preferences: language, theme (D7), sound and vibration;
@@ -118,12 +120,28 @@ The design's scorer board is a simplified prototype. The real scorer keeps every
   - the compact sync status, now with words as well as an icon ("Offline · 4");
   - the read-only "Scored on another device" view with "Take over scoring";
   - "Scoring moved to another device" and the review flow (S3b).
-- **Theme:** the courtside light theme by default (D1).
+- **Theme:** the design's dark scorer, in both app themes (D1).
 
-### 3.5 Out of scope
-- New data (player level, side and hand; the Stats tab) unless D2 or D9 bring it in.
+### 3.5 Player profile data (D2)
+The fields the domain model already lists for a player (`docs/01-domain-model.md` §2), all optional so a guest can still be a name only:
+
+| Field | Values | Shown as |
+|---|---|---|
+| `fullName` | text, up to 120 characters | Profile and list; `displayName` stays the short name used on the scoreboard |
+| `level` | 1.0–7.0 in steps of 0.5 | "Level 4.5" |
+| `preferredSide` | `drive` (right), `reves` (left), `both` | "Right side", "Left side", "Either side" (PT: "Direita", "Esquerda", "Ambos") |
+| `dominantHand` | `right`, `left` | "Right-handed", "Left-handed" |
+| `club` | text, up to 80 characters | Under the name |
+
+- **Database:** a generated migration adds the five nullable columns to `players`. Drizzle stays on 0.45.x and `drizzle-kit push` is never used.
+- **Contracts and API:** `PlayerUpload` and `PulledPlayer` gain the fields. They're optional, so an older app version that leaves them out still syncs. `PUT /api/players/:id` stores them under the same last-write-wins rule (S3 D8), and the pull returns them.
+- **Device:** Dexie version 3 adds the fields to local players (no new indexes). Export and import carry them; the export format version stays 1, because the fields are optional.
+- `photoUrl` is left out, since it needs file storage, which no slice has planned yet.
+
+### 3.6 Out of scope
+- Match statistics (the Stats tab, D9: S6).
 - Teams, player and team detail, and head to head (S9). Tournaments (S8). Live updates on the dashboard faster than the 30 s refresh (S5).
-- Clubs and roles. Changes to the scoring engine, the sync protocol or the API.
+- Clubs as an entity, and roles: a player's club is plain text (§3.5). Changes to the scoring engine or the sync protocol; the API changes only for the player fields (§3.5).
 
 ## 4. Approach
 - Restyle the shadcn/ui components through the tokens first. Then add the app shell as a TanStack Router layout route, then rebuild the screens one at a time, each with its e2e test updated in the same commit.
@@ -135,6 +153,7 @@ The design's scorer board is a simplified prototype. The real scorer keeps every
   - focus is visible, and the `a11y.spec.ts` axe checks run on every new screen.
 
 ## 5. Tests
+- **E2E for player profiles:** create a player with every field, edit it, see it in the list, in New match and on a second device after sync.
 - **The existing e2e suite keeps passing,** with selectors updated where screens moved. The full match, undo and redo, keyboard, export and import, offline, sync, takeover and upload specs cover the flows in §3.4.
 - **New e2e tests at all three viewports:**
   - tab and sidebar navigation;
@@ -144,32 +163,37 @@ The design's scorer board is a simplified prototype. The real scorer keeps every
   - the New match pair slots and the "missing" hint;
   - Profile changes taking effect (language, theme);
   - passkey list.
+- **Integration tests (Postgres):** the profile fields round-trip through `PUT` and the pull, last write wins on them, and an upload without them still succeeds (§3.5).
 - **Unit tests:**
   - token contrast pairs (§3.1);
+  - the player row's matches, win rate and form, including guests and unfinished matches;
+  - the Dexie version 3 upgrade, and export and import with the profile fields;
   - the month counts on Home;
   - the point-log tags and score-after-point;
   - the match description rules.
 - **Visual review:** the 36-screen screenshot set is regenerated at the three viewports for the owner to compare with the baseline. It isn't a gate.
 
-## 6. Open decisions (owner)
+## 6. Decisions (owner, 2026-12-16)
+D3–D10 were decided as recommended. D1 and D2 were decided differently from the draft's recommendation, as recorded below.
 
-| # | Topic | Recommendation (Claude) | Alternative |
+| # | Topic | Decision | Alternative (not chosen) |
 |---|---|---|---|
-| D1 | The scorer's colours. The design's scorer is dark, while S2 D4 made a light high-contrast theme the default for reading courtside in daylight | **Keep the scorer light by default** in the new style (ink on white, pair colours on the buttons). The design's dark scorer becomes the scorer's **dark theme** | Make the dark scorer the default |
-| D2 | Player profile fields | **Not in this slice.** The Players list shows names, guest flag and matches played. The domain model's `level`, `preferredSide` and `dominantHand` arrive with the analytics that use them (S6/S9) | Add the three fields now (DB migration, API, sync, form), so the list and New match can show them |
-| D3 | Navigation | **Four tabs now** (Home, Matches, Players, Profile). Tournaments joins in S8. Bottom bar on phone and tablet, sidebar on laptop | Five tabs now, with Tournaments as "coming soon"; or keep the current single home screen and only restyle |
-| D4 | What Home shows | **Live match, today's matches, and three counts for this month vs last month** (matches, points tracked, players). The counts come from data the device already has | No dashboard: Home is the Matches list until S9 brings real analytics |
-| D5 | Pair colours | **Blue A and coral B**, as designed. Coral is used as a fill with ink text; a darker coral is used wherever pair B's colour is text or a thin marker on a light background, to reach 4.5:1. A contrast unit test guards it | Keep today's blue and yellow |
-| D6 | Fonts (a new dependency) | **Space Grotesk and Inter, bundled with the app** from `@fontsource` packages (SIL OFL 1.1, compatible with AGPL-3.0). They are precached by the service worker, so they work offline, and nothing is loaded from Google | System fonts only: no new dependency, less character |
-| D7 | Theme options. The design adds "Auto" (follow the device), while S2 D4 made the theme manual | **Light, Dark and Auto, defaulting to Light.** Auto is opt-in, so the courtside default doesn't change | Keep Light and Dark only |
-| D8 | Settings while scoring, once Profile replaces the settings dialog | **Keep a small settings sheet in the scorer's menu** (theme, sound, vibration, language), so scoring never has to leave the match. Profile has the full list | Send the scorer to Profile and back |
-| D9 | Match detail "Stats" tab | **Leave it for S6**, which is the slice for set and match summary cards. This slice ships Summary and Points only | Build per-match stats now (points won on serve, break points, golden points, longest streak), derived from the events on the device |
-| D10 | Where the slice goes on the roadmap | **S3c, before S4.** The app gets its final shape before deployment, and S4's screenshots and smoke tests target it | After S4, so production is reachable sooner |
+| D1 | The scorer's colours | **As designed: the scorer is dark**, in both app themes: ink background, white and lime score figures, pair colours on the buttons. This amends S2 D4's light scorer for daylight. Contrast follows §3.1, and courtside legibility in sunlight is checked on the owner's phone before merge | Keep the scorer light by default, with the dark scorer as its dark theme (the draft's recommendation) |
+| D2 | Player profile data | **As much information as possible from the start:** the profile fields of §3.5 are added now across the database, API, sync and forms. The Players list shows them with matches played, win rate and last-5 form, as designed. Player detail, Teams and head to head stay in S9 | Names and guest flag only until S6/S9 (the draft's recommendation) |
+| D3 | Navigation | **Four tabs now** (Home, Matches, Players, Profile). Tournaments joins in S8. A bottom bar on phone and tablet, a sidebar on laptop | Five tabs now, with Tournaments as "coming soon"; or only restyle the current single home screen |
+| D4 | What Home shows | **The live match, today's matches, and three counts for this month vs last month** (matches, points tracked, players), from data the device already has | No dashboard; Home is the Matches list until S9 |
+| D5 | Pair colours | **Blue for A and coral for B.** Coral is a fill behind ink text; a darker coral is used wherever pair B's colour is text or a thin marker on a light background (≥ 4.5:1). A contrast unit test guards it | Keep today's blue and yellow |
+| D6 | Fonts (a new dependency) | **Space Grotesk and Inter, bundled** from `@fontsource` packages (SIL OFL 1.1, compatible with AGPL-3.0) and precached by the service worker, so they work offline. Nothing loads from Google | System fonts only |
+| D7 | Theme options | **Light, Dark and Auto, defaulting to Light.** This amends S2 D4's manual-only toggle | Light and Dark only |
+| D8 | Settings while scoring | **A small settings sheet in the scorer's menu** (theme, sound, vibration, language). Profile has the full list | Send the scorer to Profile and back |
+| D9 | Match detail "Stats" tab | **Left for S6.** This slice ships Summary and Points | Build per-match stats now |
+| D10 | Place on the roadmap | **S3c, before S4** | After S4 |
 
 ## 7. Done when
 1. **The four tabs, the laptop sidebar, the global "+ New match" and the live-score bar** work at all three viewports.
-2. **Home, Matches, Match detail (Summary and Points), New match, Players and Profile** match the design within the decisions in §6. They read the same in both themes and in PT and EN.
+2. **Home, Matches, Match detail (Summary and Points), New match, Players and Profile** match the design within the decisions in §6, and player profiles sync between devices (§3.5). They read the same in both themes and in PT and EN.
 3. **Every behaviour listed in §3.4 still works.** The existing e2e suite passes, with only selector changes.
 4. **The new e2e and unit tests in §5 pass.** The contrast test covers every token pair in use, and `a11y.spec.ts` has no violations on the new screens.
 5. **The app still works fully offline**, including the fonts (D6), and installs as before.
-6. **`pnpm check` and the e2e suite pass in CI.** The regenerated screenshot set is attached to the pull request.
+6. **`pnpm check` and the e2e suite pass in CI,** with the Postgres integration tests. The migration is generated and committed, and the regenerated screenshot set is attached to the pull request.
+7. **The owner has checked the dark scorer courtside** on a phone in daylight (D1).

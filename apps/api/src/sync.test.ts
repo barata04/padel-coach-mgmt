@@ -5,6 +5,8 @@ import { startTestApi, type TestApi } from "./test-support.ts";
 /** The serve order for a first server of A1 (S1 §4.3). */
 const SERVE_ORDER = ["A1", "B1", "A2", "B2"];
 const T0 = "2026-12-15T10:00:00.000Z";
+/** A pull holds back rows while other test files' transactions are open: give it time. */
+const POLL = { timeout: 10_000 };
 const T1 = "2026-12-15T11:00:00.000Z";
 const FORMAT = {
   bestOf: 3,
@@ -265,7 +267,7 @@ run("sync API against Postgres", () => {
       .poll(async () => {
         const r = await api.request("GET", "/api/players", undefined, { device: "device-2" });
         return r.body.items.find((x: { id: string }) => x.id === pid);
-      })
+      }, POLL)
       .toMatchObject({ fullName: "Bea Santos", level: 4.5, preferredSide: "drive", club: null });
 
     // S9 D11: a merge alias syncs like any edit, and null unmerges.
@@ -276,7 +278,7 @@ run("sync API against Postgres", () => {
       .poll(async () => {
         const r = await api.request("GET", "/api/players", undefined, { device: "device-2" });
         return r.body.items.find((x: { id: string }) => x.id === pid)?.mergedInto;
-      })
+      }, POLL)
       .toBe(into);
 
     const bad = await api.request("PUT", `/api/players/${id("p")}`, { ...body, level: 4.3 });

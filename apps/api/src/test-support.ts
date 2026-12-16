@@ -6,12 +6,14 @@ import { testUtils } from "better-auth/plugins";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import type { Mail } from "./mailer.ts";
 
 export const OWNER = "owner@example.test";
 
 export const testEnv = (url: string): Env => ({
   PORT: 0,
   SHUTDOWN_DRAIN_SECONDS: 0,
+  SMTP_PORT: 587,
   DATABASE_URL: url,
   BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
   OWNER_EMAIL: OWNER,
@@ -41,6 +43,10 @@ export interface TestApi {
   secondInstance(): { request: Client; close(): Promise<void> };
   request: Client;
   signIn(email: string): Promise<Headers>;
+  /** The app itself, for requests that need the raw response (redirects, cookies). */
+  readonly app: ReturnType<typeof createApp>;
+  /** Mail the app sent (magic links); empty unless started with `{ magicLinks: true }`. */
+  readonly sent: Mail[];
 }
 
 function client(
@@ -62,11 +68,13 @@ function client(
   };
 }
 
-export async function startTestApi(): Promise<TestApi> {
+export async function startTestApi(opts: { magicLinks?: boolean } = {}): Promise<TestApi> {
   const t = await createTestDatabase();
   const env = testEnv(t.url);
-  const auth = createAuth(t.db, env, [testUtils()]);
-  const app = createApp({ db: t.db, auth, env });
+  const sent: Mail[] = [];
+  const mailer = opts.magicLinks ? { send: async (m: Mail) => void sent.push(m) } : null;
+  const auth = createAuth(t.db, env, { extraPlugins: [testUtils()], mailer });
+  const app = createApp({ db: t.db, auth, env, magicLinks: Boolean(mailer) });
   const helpers = ((await auth.$context) as unknown as { test: TestHelpers }).test;
   let ownerHeaders: Headers | undefined;
 
@@ -78,6 +86,8 @@ export async function startTestApi(): Promise<TestApi> {
 
   return {
     t,
+    app,
+    sent,
     request: client(app, () => ownerHeaders),
     signIn,
     secondInstance() {

@@ -1,18 +1,60 @@
-// Better Auth, passkeys only for now (ADR-008; S3 D2). Sign-up is closed: the only way to
-// create the owner is a passkey registered with the setup token.
+// Better Auth (ADR-008): passkeys (S3 D2) and, when SMTP is configured, magic links to the
+// owner's address only (S4 §3.6). Sign-up is closed: the only way to create the owner is a
+// passkey registered with the setup token.
 import { passkey } from "@better-auth/passkey";
 import { SETUP_TOKEN_CONTEXT_PREFIX } from "@padel-coach-mgmt/contracts";
-import { authAdapter, type Db, findUserByEmail } from "@padel-coach-mgmt/db";
+import {
+  authAdapter,
+  type Db,
+  findUserByEmail,
+  tryRecordMagicLinkSend,
+} from "@padel-coach-mgmt/db";
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { magicLink } from "better-auth/plugins";
 import type { Env } from "./env.ts";
+import { log } from "./log.ts";
+import { type Mailer, magicLinkMail } from "./mailer.ts";
 import { consumeSetupToken, isValidSetupToken } from "./setup-token.ts";
 
 export const AUTH_BASE_PATH = "/api/auth";
 
-/** `extraPlugins` is for tests only (Better Auth's test utilities). */
-export function createAuth(db: Db, env: Env, extraPlugins: BetterAuthPlugin[] = []) {
+/** Magic links: valid 10 minutes, once; at most 3 per address per 15 minutes (S4 §3.6). */
+export const MAGIC_LINK_TTL_SECONDS = 600;
+export const MAGIC_LINK_LIMIT = { max: 3, windowMinutes: 15 } as const;
+
+export interface AuthOptions {
+  /** Sends magic links. Without one, magic links are off. */
+  readonly mailer?: Mailer | null;
+  /** For tests only (Better Auth's test utilities). */
+  readonly extraPlugins?: BetterAuthPlugin[];
+}
+
+function magicLinks(db: Db, env: Env, mailer: Mailer): BetterAuthPlugin {
+  return magicLink({
+    expiresIn: MAGIC_LINK_TTL_SECONDS,
+    disableSignUp: true,
+    storeToken: "hashed",
+    // Every address gets the same answer; only the owner's ever gets an email.
+    sendMagicLink: async ({ email, url }) => {
+      if (email.trim().toLowerCase() !== env.OWNER_EMAIL.toLowerCase()) {
+        log("info", "magic link not sent", { reason: "not_owner" });
+        return;
+      }
+      if (!(await tryRecordMagicLinkSend(db, MAGIC_LINK_LIMIT))) {
+        log("warn", "magic link not sent", { reason: "rate_limited" });
+        return;
+      }
+      await mailer.send(magicLinkMail(env.OWNER_EMAIL, url));
+      log("info", "magic link sent");
+    },
+  }) as unknown as BetterAuthPlugin;
+}
+
+export function createAuth(db: Db, env: Env, options: AuthOptions = {}) {
   const origin = new URL(env.APP_ORIGIN);
+  const extraPlugins = options.extraPlugins ?? [];
+  const mailer = options.mailer ?? null;
   return betterAuth({
     appName: "Padel Coach Mgmt",
     baseURL: origin.origin,
@@ -56,6 +98,7 @@ export function createAuth(db: Db, env: Env, extraPlugins: BetterAuthPlugin[] = 
           },
         },
       }),
+      ...(mailer ? [magicLinks(db, env, mailer)] : []),
       ...extraPlugins,
     ],
   });

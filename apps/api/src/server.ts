@@ -3,14 +3,21 @@ import { createDatabase } from "@padel-coach-mgmt/db";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadEnv } from "./env.ts";
+import { log } from "./log.ts";
+import { createSmtpMailer } from "./mailer.ts";
 import { issueSetupTokenIfNeeded } from "./setup-token.ts";
-
-const log = (level: string, msg: string, extra: object = {}) =>
-  console.log(JSON.stringify({ level, msg, ...extra }));
+import { startTelemetry } from "./telemetry.ts";
 
 const env = loadEnv();
+// Before anything that creates tracers, meters or database clients (S4 §3.5).
+const telemetry = startTelemetry({
+  endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+  serviceVersion: env.OTEL_SERVICE_VERSION,
+  environment: env.APP_ENV,
+});
 const database = createDatabase(env.DATABASE_URL);
-const auth = createAuth(database.db, env);
+const mailer = createSmtpMailer(env);
+const auth = createAuth(database.db, env, { mailer });
 
 const setupToken = await issueSetupTokenIfNeeded(database.db, env);
 if (setupToken) {
@@ -21,11 +28,21 @@ if (setupToken) {
 let draining = false;
 const server = serve(
   {
-    fetch: createApp({ db: database.db, auth, env, draining: () => draining }).fetch,
+    fetch: createApp({
+      db: database.db,
+      auth,
+      env,
+      draining: () => draining,
+      magicLinks: mailer !== null,
+    }).fetch,
     port: env.PORT,
   },
   (info) => {
-    log("info", "api listening", { port: info.port });
+    log("info", "api listening", {
+      port: info.port,
+      telemetry: telemetry.enabled,
+      magicLinks: mailer !== null,
+    });
   },
 );
 
@@ -36,6 +53,7 @@ async function shutdown(signal: string) {
   await new Promise((r) => setTimeout(r, env.SHUTDOWN_DRAIN_SECONDS * 1000));
   server.close(async (err) => {
     await database.close();
+    await telemetry.shutdown();
     if (err) {
       log("error", "shutdown failed", { err: String(err) });
       process.exit(1);

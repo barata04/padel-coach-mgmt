@@ -4,6 +4,7 @@ import { AppDB } from "@/db/db";
 import {
   addPlayer,
   createMatch,
+  createPlayer,
   deleteMatch,
   deviceId,
   discardRejected,
@@ -11,6 +12,7 @@ import {
   renamePlayer,
   scorePoint,
   startMatch,
+  updatePlayer,
 } from "@/db/repo";
 import type { ApiCall } from "./api";
 import { FakeServer } from "./fake-server";
@@ -238,6 +240,35 @@ describe("sync worker (ADR-004)", () => {
 
     const otherEvents = (matchId: string) =>
       other.events.where("matchId").equals(matchId).sortBy("seq");
+
+    it("carries a player's profile to the other device, and clearing a field (S3c D2)", async () => {
+      const p = await createPlayer(db, {
+        displayName: "Ana",
+        isGuest: false,
+        fullName: "Ana Costa",
+        level: 4.5,
+        preferredSide: "reves",
+        dominantHand: "left",
+        club: "Norte",
+      });
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      expect(await other.players.get(p.id)).toMatchObject({
+        fullName: "Ana Costa",
+        level: 4.5,
+        preferredSide: "reves",
+        dominantHand: "left",
+        club: "Norte",
+      });
+
+      await updatePlayer(db, p.id, { displayName: "Ana", isGuest: false, level: 5, club: " " });
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      const after = await other.players.get(p.id);
+      expect(after).toMatchObject({ level: 5 });
+      expect(after).not.toHaveProperty("club");
+      expect(after).not.toHaveProperty("fullName");
+    });
 
     it("pulls players, the match read-only, and its events; then keeps up", async () => {
       const m = await newMatch(3);

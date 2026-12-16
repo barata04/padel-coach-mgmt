@@ -54,6 +54,12 @@ async function syncPlayers(db: AppDB, api: ApiCall, device: string) {
       {
         displayName: p.displayName,
         isGuest: p.isGuest,
+        // Every profile field is sent, null when not set, so clearing one reaches the server.
+        fullName: p.fullName ?? null,
+        level: p.level ?? null,
+        preferredSide: p.preferredSide ?? null,
+        dominantHand: p.dominantHand ?? null,
+        club: p.club ?? null,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
         deletedAt: p.deletedAt ?? null,

@@ -3,6 +3,7 @@
 import { tagLabel } from "@padel-coach-mgmt/contracts";
 import type { Team } from "@padel-coach-mgmt/scoring-engine";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import {
   ArrowLeftIcon,
   DownloadIcon,
@@ -229,14 +230,14 @@ function Header({ view }: { view: MatchView }) {
   );
 }
 
-function durationText(t: ReturnType<typeof useTranslation>["t"], minutes: number) {
+function durationText(t: TFunction, minutes: number) {
   const h = Math.floor(minutes / 60);
   return h > 0
     ? t("detail.hoursMinutes", { h, m: minutes % 60 })
     : t("detail.onlyMinutes", { m: minutes });
 }
 
-function describe(t: ReturnType<typeof useTranslation>["t"], d: Description, view: MatchView) {
+function describe(t: TFunction, d: Description, view: MatchView) {
   switch (d.kind) {
     case "notStarted":
       return t("detail.desc.notStarted");

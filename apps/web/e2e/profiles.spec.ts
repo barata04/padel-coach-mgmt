@@ -35,12 +35,17 @@ test("create a player with every field, edit it, and find it in New match and on
   await expect(row(a, name)).toContainText("Level 4.5 · Left side · 0 matches");
 
   // Edit: a new level, and the club cleared.
+  // A row opens the player's page (S9b); Edit opens the form.
   await row(a, name).click();
+  await expect(a.getByRole("heading", { level: 1, name })).toBeVisible();
+  await a.getByRole("button", { name: "Edit" }).click();
   const edit = a.getByRole("dialog", { name: "Edit player" });
   await expect(edit.getByLabel("Club")).toHaveValue("Club Norte");
   await edit.getByLabel("Level").selectOption("5");
   await edit.getByLabel("Club").fill("");
   await edit.getByRole("button", { name: "Save player" }).click();
+  await expect(edit).toBeHidden();
+  await a.getByRole("button", { name: "Back" }).click();
   await expect(row(a, name)).toContainText("Level 5.0 · Left side");
 
   // New match shows the level and side of a chosen player.
@@ -61,6 +66,7 @@ test("create a player with every field, edit it, and find it in New match and on
     await openPlayers(b);
     await expect(row(b, name)).toContainText("Level 5.0 · Left side", { timeout: 15_000 });
     await row(b, name).click();
+    await b.getByRole("button", { name: "Edit" }).click();
     const seen = b.getByRole("dialog", { name: "Edit player" });
     await expect(seen.getByLabel("Full name")).toHaveValue(`${name} Sousa`);
     await expect(seen.getByLabel("Dominant hand")).toHaveValue("left");

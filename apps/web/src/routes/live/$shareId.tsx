@@ -3,6 +3,7 @@
 // reconnect missed with Last-Event-ID (ADR-007), so the score never skips a point.
 import { LiveMessage, LiveSnapshot } from "@padel-coach-mgmt/contracts";
 import { createFileRoute } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -190,7 +191,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <div className="dark flex min-h-dvh flex-col bg-night text-night-text">{children}</div>;
 }
 
-type T = ReturnType<ReturnType<typeof useTranslation>["i18n"]["getFixedT"]>;
+type T = TFunction;
 
 function StatusPill({
   snapshot,

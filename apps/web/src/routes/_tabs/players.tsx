@@ -1,6 +1,6 @@
 // Players (S3c D2): search, filter members and guests, sort, and the stats from finished matches
 // on this device. Tapping a player edits them; nothing derived is stored.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -75,6 +75,20 @@ function Players() {
             className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none"
           />
         </label>
+        <nav aria-label={t("career.more")} className="flex gap-2">
+          <Link
+            to="/teams"
+            className="flex h-11 items-center rounded-full border bg-card px-4 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            {t("career.teams")}
+          </Link>
+          <Link
+            to="/h2h"
+            className="flex h-11 items-center rounded-full border bg-card px-4 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            {t("career.headToHead")}
+          </Link>
+        </nav>
         <div className="flex items-center gap-1.5">
           {FILTERS.map((f) => (
             <button
@@ -116,11 +130,11 @@ function Players() {
         {shown.length > 0 && (
           <ListCard>
             {shown.map(({ player: p, stats }) => (
-              <button
+              <Link
                 key={p.id}
-                type="button"
+                to="/players/$playerId"
+                params={{ playerId: p.id }}
                 data-testid="player-row"
-                onClick={() => setEditing(p)}
                 className="flex min-h-[68px] items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-raised/50 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <Initials name={p.fullName ?? p.displayName} />
@@ -164,7 +178,7 @@ function Players() {
                     </span>
                   )}
                 </span>
-              </button>
+              </Link>
             ))}
           </ListCard>
         )}

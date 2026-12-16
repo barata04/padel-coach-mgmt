@@ -12,6 +12,7 @@ import {
   endMatch,
   exportMatch,
   importMatch,
+  mergePlayer,
   scorePoint,
   setCaptureLevel,
   startMatch,
@@ -233,5 +234,22 @@ describe("nextVersion", () => {
     const t = "2026-12-15T10:00:00.000Z";
     expect(nextVersion(t, new Date("2026-12-15T11:00:00.000Z"))).toBe("2026-12-15T11:00:00.000Z");
     expect(nextVersion(t, new Date(t))).toBe("2026-12-15T10:00:00.001Z");
+  });
+});
+
+describe("merging players (S9 D11)", () => {
+  it("stores an alias that syncs, survives an edit, and unmerges", async () => {
+    const [guest, member] = await Promise.all([addPlayer(db, "Gus"), addPlayer(db, "Gustavo")]);
+    if (!guest || !member) throw new Error("players");
+    await mergePlayer(db, guest.id, member.id);
+    const merged = await db.players.get(guest.id);
+    expect(merged?.mergedInto).toBe(member.id);
+    expect(merged?.updatedAt).not.toBe(guest.updatedAt); // so the sync uploads it
+    await updatePlayer(db, guest.id, { displayName: "Gus", isGuest: true });
+    expect((await db.players.get(guest.id))?.mergedInto).toBe(member.id);
+    await mergePlayer(db, guest.id, null);
+    expect(await db.players.get(guest.id)).not.toHaveProperty("mergedInto");
+    await mergePlayer(db, guest.id, guest.id); // never into itself
+    expect(await db.players.get(guest.id)).not.toHaveProperty("mergedInto");
   });
 });

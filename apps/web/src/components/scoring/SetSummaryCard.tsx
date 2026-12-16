@@ -2,6 +2,7 @@
 // closes after 20 s or with the next point; the Stats tab keeps the same numbers.
 import type { PairStats, Summary } from "@padel-coach-mgmt/analytics";
 import type { PlayerRef, Team } from "@padel-coach-mgmt/scoring-engine";
+import type { TFunction } from "i18next";
 import { XIcon } from "lucide-react";
 import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +12,7 @@ import { percent } from "@/domain/report";
 
 export const SET_CARD_MS = 20_000;
 
-type T = ReturnType<typeof useTranslation>["t"];
+type T = TFunction;
 
 /** The rows both the card and the Stats tab show, pair A then pair B. */
 export function l1Rows(s: Summary, t: T): { label: string; A: string; B: string }[] {

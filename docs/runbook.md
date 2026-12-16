@@ -14,6 +14,7 @@ You need the accounts in `docs/specs/S4-deploy.md` §5.
    ```sh
    cd infra/bootstrap
    export TF_VAR_state_passphrase=...   # keep it in the password manager
+   export TF_VAR_budget_email=...       # AWS budget alerts (S7 D7)
    AWS_PROFILE=<you> tofu init && AWS_PROFILE=<you> tofu apply
    git add terraform.tfstate             # encrypted with the passphrase; safe to commit
    ```
@@ -89,3 +90,34 @@ The database is on its own Volume (S4 D2), so the server can be replaced:
 
 ## 5. Cost
 CAX11 plus a 20 GB Volume plus Object Storage is about €11 a month at 2026-12 prices. Re-check before ordering (ADR-009).
+
+## 6. AWS on-demand (S7)
+A complete copy of the app on AWS, for demos, interviews and load tests. It runs production's
+images on a fresh database with invented demo data, never production data (S7 D5).
+
+**Setup (once).**
+1. Re-apply `infra/bootstrap` with `TF_VAR_budget_email` set. It adds the `padel-ondemand-ci` role, its permissions boundary, read access for pull request plans, and the $20/month budget, which emails at 50, 80 and 100 %.
+2. Repository variables: `AWS_ONDEMAND_ROLE_ARN` and `AWS_ONDEMAND_BOUNDARY_ARN` (bootstrap outputs), `AWS_ONDEMAND_DOMAIN` (the Cloudflare zone's domain; the app runs at `app.aws.<domain>`) and `CLOUDFLARE_ZONE_ID`.
+3. Create the GitHub Environment `aws-ondemand`, with no required reviewers: the scheduled teardown must not wait for anyone. Its secrets:
+   - `OWNER_EMAIL`;
+   - `CLOUDFLARE_DNS_TOKEN`, a Cloudflare token with DNS Edit on the zone, for the `aws` NS records;
+   - optionally `GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_USER` and `GRAFANA_OTLP_TOKEN` (telemetry, as `deployment.environment=aws-ondemand`), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (teardown failures).
+
+**Up.** Run `aws-ondemand` with `action: up`. The inputs are `hours` (1 to 24, default 4), `sha` (default: what production runs), `seed` and `loadtest`. The run:
+1. verifies the images' signatures;
+2. applies with the services stopped, then runs the migrate task and the seed;
+3. starts the services, waits until they're stable, and smoke-checks `/healthz` and `/`.
+
+The run summary has the URL and the command that prints the setup token from CloudWatch; open `/setup` within the hour. Running `up` again on a live stack updates it and moves its expiry. Updating stops the services for a few minutes while migrations run.
+
+**Down.** Run it with `action: down`. After `tofu destroy`, the leftover check (S7 D9) looks for anything tagged `env=aws-ondemand`, network interfaces, log groups and SSM parameters, for up to 10 minutes. A stack is also destroyed every 30 minutes once its `expires_at` has passed, and every night at 02:00 UTC whatever its expiry. On the 1st of each month, a whole cycle runs: up for an hour, smoke check, a 2-minute load test, then down.
+
+**If a teardown fails** (a Telegram alert, or a red `down` job):
+- Run `down` again: most failures are AWS deleting things slowly, such as the ENIs left by tasks or RDS.
+- If it fails again, the job log names the resource. Delete it in the console (eu-central-1), then run `down` once more, so the state and the leftover check agree.
+- Check that the budget stays quiet the next day. An empty VPC costs nothing, but a leftover RDS instance or ALB does.
+- A run queued behind another can be replaced by a newer one (GitHub keeps one pending run per concurrency group); if a manual `down` shows as cancelled, run it again.
+
+**Load test.** With `loadtest: true`, k6 (built with the xk6-sse extension) runs `loadtest/live.js`: 20 scorers sync points to their own shared matches while 1,000 viewers watch. The run summary shows the p95 time from tap to viewer (an upper bound: sync p95 plus delivery p95) and any gaps in the event ids. The thresholds follow S5's 2 seconds. While a load test runs, the per-client stream limit is raised, because one runner opens every viewer.
+
+**Cost.** About $0.12 an hour while up: the ALB, 3 small Fargate tasks, `db.t4g.micro`, and public IPv4 addresses. Nothing when down except Route 53 queries. Re-check at the first real run (S7 D12).

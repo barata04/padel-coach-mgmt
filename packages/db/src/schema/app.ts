@@ -108,6 +108,8 @@ export const matches = pgTable(
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
     deletedAt: ts("deleted_at"),
+    /** The public link's id while the match is shared (ADR-026, S5); null when not shared. */
+    shareId: text("share_id").unique(),
     changeXid: changeXid(),
   },
   (t) => [

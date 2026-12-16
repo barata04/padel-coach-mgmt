@@ -9,6 +9,16 @@ export {
   type ValidateEvents,
 } from "./events.ts";
 export {
+  eventsAfter,
+  findOwnedMatch,
+  findSharedMatch,
+  getShare,
+  isStillShared,
+  type ShareResult,
+  type StreamMatch,
+  setShare,
+} from "./live.ts";
+export {
   getLease,
   type Lease,
   type LeaseResult,

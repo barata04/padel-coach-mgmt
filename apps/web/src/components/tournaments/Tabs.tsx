@@ -35,12 +35,26 @@ export function Tabs<T extends string>({
   );
 }
 
+export type TournamentTab = "fixtures" | "groups" | "bracket" | "leaderboard";
+
 export function tabsFor(
   view: TournamentView,
   t: (
-    k: "tournaments.tabs.fixtures" | "tournaments.tabs.groups" | "tournaments.tabs.bracket",
+    k:
+      | "tournaments.tabs.fixtures"
+      | "tournaments.tabs.groups"
+      | "tournaments.tabs.bracket"
+      | "tournaments.tabs.rounds"
+      | "tournaments.tabs.leaderboard",
   ) => string,
-) {
+): { id: TournamentTab; label: string }[] {
+  // Americano and Mexicano: the rounds, and the leaderboard (S8b).
+  if (view.draw.social) {
+    return [
+      { id: "fixtures", label: t("tournaments.tabs.rounds") },
+      { id: "leaderboard", label: t("tournaments.tabs.leaderboard") },
+    ];
+  }
   return [
     { id: "fixtures" as const, label: t("tournaments.tabs.fixtures") },
     ...(view.draw.groups.length > 0

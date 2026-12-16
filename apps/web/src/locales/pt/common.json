@@ -212,7 +212,8 @@
     "pointUndone": "Ponto desfeito",
     "finished": "Jogo terminado",
     "setN": "Set {{n}}",
-    "details": "Detalhes do jogo"
+    "details": "Detalhes do jogo",
+    "raceLine": "{{a}} – {{b}} · {{total}} a jogar"
   },
   "prompt": {
     "changeEnds": "Mudar de campo",
@@ -623,12 +624,17 @@
       "pairs": "Escolha os dois jogadores de cada dupla para ver o sorteio.",
       "duplicate": "Um jogador só pode estar numa dupla.",
       "seeds": "Cada dupla precisa de uma posição diferente.",
-      "groups": "Os grupos precisam de 3 a 6 duplas. Mude o número de grupos ou de duplas."
+      "groups": "Os grupos precisam de 3 a 6 duplas. Mude o número de grupos ou de duplas.",
+      "players": "Escolha pelo menos 4 jogadores e preencha todas as linhas.",
+      "playerTwice": "Cada jogador só pode entrar uma vez.",
+      "rounds": "Escolha de 1 a 30 rondas."
     },
     "formats": {
       "groups_knockout": "Grupos e eliminatórias",
       "round_robin": "Todos contra todos",
-      "single_elim": "Eliminatórias"
+      "single_elim": "Eliminatórias",
+      "americano": "Americano",
+      "mexicano": "Mexicano"
     },
     "group": "Grupo {{name}}",
     "standings": "Classificação",
@@ -660,7 +666,12 @@
       "sets": "Sets",
       "setsLong": "Diferença de sets",
       "games": "Jogos",
-      "gamesLong": "Diferença de jogos"
+      "gamesLong": "Diferença de jogos",
+      "player": "Jogador",
+      "points": "Pts",
+      "pointsLong": "Pontos ganhos (uma ronda de descanso conta a média do jogador)",
+      "diff": "+/−",
+      "diffLong": "Diferença de pontos"
     },
     "champion": "Campeões: {{name}}",
     "share": {
@@ -688,7 +699,9 @@
       "label": "Vista do torneio",
       "fixtures": "Jogos",
       "groups": "Grupos",
-      "bracket": "Quadro"
+      "bracket": "Quadro",
+      "rounds": "Rondas",
+      "leaderboard": "Classificação"
     },
     "lots": {
       "title": "Sorteio · grupo {{name}}",
@@ -706,6 +719,26 @@
       "reconnecting": "A religar…",
       "liveNow": "Ao vivo agora"
     },
-    "timeLabel": "Hora prevista"
+    "timeLabel": "Hora prevista",
+    "players_one": "{{count}} jogador",
+    "players_other": "{{count}} jogadores",
+    "playersTitle_one": "{{count}} jogador",
+    "playersTitle_other": "{{count}} jogadores",
+    "playerN": "Jogador {{n}}",
+    "addPlayer": "Adicionar jogador",
+    "removePlayer": "Remover o jogador {{n}}",
+    "americanoHint": "Os parceiros mudam a cada ronda, para todos jogarem com todos. Se o número não for múltiplo de 4, os jogadores descansam à vez.",
+    "mexicanoHint": "A ronda 1 é sorteada por nível (ao acaso sem níveis). Cada ronda seguinte sai da classificação: o 1.º e o 4.º jogam contra o 2.º e o 3.º.",
+    "racePoints": "Pontos por jogo",
+    "pointsN_one": "{{count}} ponto",
+    "pointsN_other": "{{count}} pontos",
+    "roundCount": "Rondas",
+    "drawNextRound": "Sortear a ronda {{n}}",
+    "rested_one": "descansou {{count}} ronda",
+    "rested_other": "descansou {{count}} rondas",
+    "raceResultHint": "Para um jogo sem marcação ao vivo: os pontos de cada dupla, que somam {{total}}.",
+    "pointsShort": "Pontos",
+    "pointsFor": "Pontos de {{name}}",
+    "winner": "Vencedor: {{name}}"
   }
 }

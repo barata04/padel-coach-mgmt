@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SyncStatus } from "@/components/sync/SyncStatus";
+import { currentPoints } from "@/domain/format";
 import type { MatchListItem } from "@/hooks/useMatchList";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav";
@@ -60,7 +61,7 @@ export function Sidebar({ live, className }: { live: MatchListItem | null; class
           <span className="font-semibold text-sm">
             {live.pairNames.A}{" "}
             <span className="font-display text-lime tabular-nums">
-              {live.state.game.display.A}–{live.state.game.display.B}
+              {currentPoints(live.state).A}–{currentPoints(live.state).B}
             </span>
           </span>
           <span className="text-night-muted text-sm">

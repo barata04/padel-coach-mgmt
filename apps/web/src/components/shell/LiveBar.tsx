@@ -2,13 +2,15 @@
 // scorer, which shows the read-only view when another device scores the match.
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { currentPoints } from "@/domain/format";
 import type { MatchListItem } from "@/hooks/useMatchList";
 import { cn } from "@/lib/utils";
 
 export function LiveBar({ live, className }: { live: MatchListItem; className?: string }) {
   const { t } = useTranslation();
   const { match, pairNames, state, elsewhere } = live;
-  const score = `${state.game.display.A}–${state.game.display.B}`;
+  const points = currentPoints(state);
+  const score = `${points.A}–${points.B}`;
   return (
     <Link
       to="/matches/$matchId"

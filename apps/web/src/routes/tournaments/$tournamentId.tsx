@@ -1,6 +1,6 @@
 // A tournament (S8a): fixtures to start or record, group standings, the bracket and the
 // champion. Every number is derived from the draw and the fixtures' matches, never stored.
-import type { Fixture, Group, Row } from "@padel-coach-mgmt/tournaments";
+import { type Fixture, type Group, type Row, roundsState } from "@padel-coach-mgmt/tournaments";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowUpIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
@@ -11,20 +11,19 @@ import { Champion } from "@/components/tournaments/Champion";
 import { FixtureDialog } from "@/components/tournaments/FixtureDialog";
 import { FixtureList } from "@/components/tournaments/FixtureList";
 import { GroupTables } from "@/components/tournaments/GroupTables";
-import { Tabs, tabsFor } from "@/components/tournaments/Tabs";
+import { Leaderboard } from "@/components/tournaments/Leaderboard";
+import { Tabs, type TournamentTab, tabsFor } from "@/components/tournaments/Tabs";
 import { TournamentShareDialog } from "@/components/tournaments/TournamentShareDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { db } from "@/db/db";
-import { deleteTournament, setGroupLots } from "@/db/tournaments";
+import { deleteTournament, drawNextMexicanoRound, setGroupLots } from "@/db/tournaments";
 import type { TournamentView } from "@/domain/tournament";
 import { useTournament } from "@/hooks/useTournament";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   component: TournamentPage,
 });
-
-type Tab = "fixtures" | "groups" | "bracket";
 
 /** Rows tied on everything a lot would have to decide (S8 D4). */
 function tiedOnAll(rows: readonly Row[]) {
@@ -97,7 +96,7 @@ function TournamentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const data = useTournament(tournamentId);
-  const [tab, setTab] = useState<Tab>("fixtures");
+  const [tab, setTab] = useState<TournamentTab>("fixtures");
   const [open, setOpen] = useState<Fixture | null>(null);
   const [lotGroup, setLotGroup] = useState<Group | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -116,6 +115,8 @@ function TournamentPage() {
   // The fixture as it is now (its court or result may have changed while open).
   const current = open ? (view.draw.fixtures.find((f) => f.id === open.id) ?? null) : null;
   const played = matchOf.size > 0 || view.draw.fixtures.some((f) => f.result);
+  const rounds = roundsState(view.draw, (f) => view.tour.outcome(f));
+  const canDrawNext = rounds.canDrawNext;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -133,7 +134,9 @@ function TournamentPage() {
         <p className="text-muted-foreground text-sm">
           {[
             t(`tournaments.formats.${tournament.format}`),
-            t("tournaments.pairs", { count: view.draw.entries.length }),
+            view.draw.social
+              ? t("tournaments.players", { count: view.draw.social.players.length })
+              : t("tournaments.pairs", { count: view.draw.entries.length }),
             tournament.venue,
             tournament.startsOn,
           ]
@@ -161,6 +164,16 @@ function TournamentPage() {
           />
         )}
         {tab === "bracket" && <Bracket view={view} />}
+        {tab === "leaderboard" && <Leaderboard view={view} />}
+        {canDrawNext && (
+          <Button
+            variant="lime"
+            size="lg"
+            onClick={() => void drawNextMexicanoRound(db, tournament.id)}
+          >
+            {t("tournaments.drawNextRound", { n: rounds.last + 1 })}
+          </Button>
+        )}
 
         {!played && (
           <div className="mt-6">

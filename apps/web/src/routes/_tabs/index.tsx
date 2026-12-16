@@ -9,6 +9,7 @@ import { Initials, ListCard, PageTitle, Section, StatTile } from "@/components/c
 import { MatchRow } from "@/components/matches/MatchRow";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
+import { currentPoints } from "@/domain/format";
 import { monthCounts } from "@/domain/stats";
 import { liveMatchOf } from "@/hooks/useLiveMatch";
 import { type MatchListItem, useMatchList } from "@/hooks/useMatchList";
@@ -234,7 +235,7 @@ function LiveCard({ live }: { live: MatchListItem }) {
                 leader === team && "text-lime",
               )}
             >
-              {state.game.display[team]}
+              {currentPoints(state)[team]}
             </span>
           </span>
         ))}

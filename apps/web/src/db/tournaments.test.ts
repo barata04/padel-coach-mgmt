@@ -1,8 +1,8 @@
 // S8a on the device: starting fixtures links matches, result-only scores and live matches both
 // advance the bracket, a fixture the next round depends on is locked (S8 §3), withdrawals give
 // walkovers (D10), and a tournament syncs to a second device (D2).
-import { CLUB_STANDARD } from "@padel-coach-mgmt/scoring-engine";
-import { createDraw, Tournament } from "@padel-coach-mgmt/tournaments";
+import { CLUB_STANDARD, raceFormat } from "@padel-coach-mgmt/scoring-engine";
+import { createDraw, createSocialDraw, Tournament } from "@padel-coach-mgmt/tournaments";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeServer } from "@/sync/fake-server";
 import { syncOnce } from "@/sync/worker";
@@ -11,6 +11,7 @@ import { addPlayer, endMatch, scorePoint, startMatch, undo } from "./repo";
 import {
   createTournament,
   deleteTournament,
+  drawNextMexicanoRound,
   FixtureLocked,
   setFixtureCourt,
   setGroupLots,
@@ -144,5 +145,47 @@ describe("tournaments on the device (S8a)", () => {
     } finally {
       await other.delete();
     }
+  });
+});
+
+describe("Americano and Mexicano on the device (S8b)", () => {
+  async function mexicano() {
+    const names = ["Ana", "Bea", "Carla", "Dina", "Eva", "Filipa", "Gil", "Hugo"];
+    const ps = await Promise.all(names.map((x) => addPlayer(db, x)));
+    return createTournament(db, {
+      name: "Friday Mexicano",
+      matchFormat: raceFormat(16),
+      courts: [],
+      draw: createSocialDraw({
+        format: "mexicano",
+        players: ps.map((p) => ({ id: p.id })),
+        rounds: 2,
+      }),
+    });
+  }
+
+  it("scores a race live, takes a level result, then draws the next round", async () => {
+    const t = await mexicano();
+    const [c1, c2] = t.draw?.fixtures ?? [];
+    if (!c1 || !c2 || c1.a.kind !== "pair") throw new Error("fixtures");
+    const m = await startFixture(db, t.id, c1.id);
+    expect(m.pairA).toEqual([...c1.a.players]);
+    expect(m.format.race).toEqual({ totalPoints: 16, servesPerTurn: 4 });
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    for (let i = 0; i < 16; i++) await scorePoint(db, m.id, i < 10 ? "A" : "B");
+    await setResult(db, t.id, c2.id, { sets: [{ A: 8, B: 8 }], winner: null });
+
+    let tour = await tourOf(t.id);
+    const now = (id: string) => tour.draw.fixtures.find((f) => f.id === id) as typeof c1;
+    expect(tour.outcome(now(c1.id))).toEqual({ winner: "A", sets: [{ A: 10, B: 6 }] });
+    expect(tour.outcome(now(c2.id))?.winner).toBeNull();
+    expect(tour.leaderboard()[0]?.points).toBe(10);
+
+    await drawNextMexicanoRound(db, t.id);
+    tour = await tourOf(t.id);
+    expect(tour.draw.fixtures.filter((f) => f.round === 2)).toHaveLength(2);
+    // Round 1 now decides round 2's pairs: its results are locked.
+    await expect(setResult(db, t.id, c2.id, null)).rejects.toBeInstanceOf(FixtureLocked);
+    await expect(drawNextMexicanoRound(db, t.id)).rejects.toThrow();
   });
 });

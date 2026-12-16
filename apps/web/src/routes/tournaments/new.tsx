@@ -1,9 +1,15 @@
 // A new tournament (S8a): details, the pairs and their seeds (prefilled from the players' levels,
 // S8 D5), then a preview of the draw that can be redrawn within seed pots or adjusted by swapping
-// two pairs, before it is created. Everything is local first and syncs later (S8 D2).
+// two pairs, before it is created. Everything is local first and syncs later (S8 D2). Americano
+// and Mexicano (S8b) take players instead of pairs, a number of rounds and the points per match.
 import { zodResolver } from "@hookform/resolvers/zod";
-import { PRESETS, type PresetId } from "@padel-coach-mgmt/scoring-engine";
-import { createDraw, type Draw, swapEntries } from "@padel-coach-mgmt/tournaments";
+import { PRESETS, type PresetId, RACE_TOTALS, raceFormat } from "@padel-coach-mgmt/scoring-engine";
+import {
+  createDraw,
+  createSocialDraw,
+  type Draw,
+  swapEntries,
+} from "@padel-coach-mgmt/tournaments";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { PlusIcon, ShuffleIcon, Trash2Icon } from "lucide-react";
@@ -14,6 +20,7 @@ import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
 import { ListCard, Section } from "@/components/courtside/bits";
 import { Bracket } from "@/components/tournaments/Bracket";
+import { FixtureList } from "@/components/tournaments/FixtureList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +35,9 @@ export const Route = createFileRoute("/tournaments/new")({
   component: NewTournament,
 });
 
-const FORMATS = ["groups_knockout", "round_robin", "single_elim"] as const;
+const FORMATS = ["groups_knockout", "round_robin", "single_elim", "americano", "mexicano"] as const;
+const isSocial = (f: string): f is "americano" | "mexicano" =>
+  f === "americano" || f === "mexicano";
 
 const Schema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -39,17 +48,21 @@ const Schema = z.object({
   preset: z.custom<PresetId>((v) => PRESET_IDS.includes(v as PresetId)),
   groupCount: z.coerce.number<string | number>().int().min(1).max(16),
   qualifiersPerGroup: z.coerce.number<string | number>().int().min(1).max(2),
+  // Complete pairs and players are checked by the preview, which enables Create.
   pairs: z
     .array(
       z.object({
         entryId: z.string(),
-        p1: z.string().min(1),
-        p2: z.string().min(1),
+        p1: z.string(),
+        p2: z.string(),
         seed: z.coerce.number<string | number>().int().min(1).max(64),
       }),
     )
-    .min(2)
     .max(64),
+  /** Americano and Mexicano (S8b). */
+  players: z.array(z.object({ pid: z.string() })).max(24),
+  rounds: z.coerce.number<string | number>().int().min(1).max(30),
+  racePoints: z.coerce.number<string | number>().int(),
 });
 type Values = z.input<typeof Schema>;
 
@@ -88,10 +101,14 @@ function NewTournament() {
       groupCount: 2,
       qualifiersPerGroup: 2,
       pairs: [emptyPair(1), emptyPair(2), emptyPair(3), emptyPair(4)],
+      players: Array.from({ length: 8 }, () => ({ pid: "" })),
+      rounds: 7,
+      racePoints: 21,
     },
   });
   const { register, handleSubmit, watch, setValue, getValues, formState } = form;
   const pairs = useFieldArray({ control: form.control, name: "pairs" });
+  const socialPlayers = useFieldArray({ control: form.control, name: "players" });
   const values = watch();
   const [redraw, setRedraw] = useState(0);
   const [swaps, setSwaps] = useState<[string, string][]>([]);
@@ -111,6 +128,8 @@ function NewTournament() {
     values.groupCount,
     values.qualifiersPerGroup,
     values.pairs.map((p) => [p.entryId, p.p1, p.p2, p.seed]),
+    values.players.map((p) => p.pid),
+    values.rounds,
   ]);
   const [lastKey, setLastKey] = useState(drawKey);
   if (lastKey !== drawKey) {
@@ -120,6 +139,27 @@ function NewTournament() {
   }
 
   const preview = useMemo((): { draw: Draw } | { error: string } => {
+    if (isSocial(values.format)) {
+      const ids = values.players.map((p) => p.pid);
+      if (ids.some((x) => !x) || ids.length < 4) return { error: "tournaments.errors.players" };
+      if (new Set(ids).size !== ids.length) return { error: "tournaments.errors.playerTwice" };
+      const rounds = Number(values.rounds);
+      if (!Number.isInteger(rounds) || rounds < 1 || rounds > 30) {
+        return { error: "tournaments.errors.rounds" };
+      }
+      const level = (pid: string) => players?.find((p) => p.id === pid)?.level;
+      return {
+        draw: createSocialDraw({
+          format: values.format,
+          players: ids.map((pid) => {
+            const l = level(pid);
+            return l === undefined ? { id: pid } : { id: pid, level: l };
+          }),
+          rounds,
+          ...(redraw ? { random: mulberry32(redraw) } : {}),
+        }),
+      };
+    }
     const complete = values.pairs.filter((p) => p.p1 && p.p2);
     if (complete.length < values.pairs.length || complete.length < 2) {
       return { error: "tournaments.errors.pairs" };
@@ -145,7 +185,17 @@ function NewTournament() {
     } catch {
       return { error: "tournaments.errors.groups" };
     }
-  }, [values.pairs, values.format, values.groupCount, values.qualifiersPerGroup, redraw, swaps]);
+  }, [
+    values.pairs,
+    values.players,
+    values.rounds,
+    values.format,
+    values.groupCount,
+    values.qualifiersPerGroup,
+    redraw,
+    swaps,
+    players,
+  ]);
 
   const view = useMemo(
     () => ("draw" in preview ? ownerView(preview.draw, new Map(), names, WALKOVER_SETS) : null),
@@ -170,7 +220,9 @@ function NewTournament() {
     if (!("draw" in preview)) return;
     const created = await createTournament(db, {
       name: v.name,
-      matchFormat: PRESETS[v.preset as PresetId],
+      matchFormat: isSocial(v.format)
+        ? raceFormat(Number(v.racePoints))
+        : PRESETS[v.preset as PresetId],
       venue: v.venue,
       ...(v.startsOn ? { startsOn: v.startsOn } : {}),
       courts: v.courts
@@ -187,6 +239,7 @@ function NewTournament() {
   }
 
   const groupsKnockout = values.format === "groups_knockout";
+  const social = isSocial(values.format);
   const maxGroups = Math.max(2, Math.floor(values.pairs.length / 3));
 
   return (
@@ -213,16 +266,41 @@ function NewTournament() {
                 ))}
               </NativeSelect>
             </Label>
-            <Label className="grid gap-1.5">
-              {t("tournaments.matchFormat")}
-              <NativeSelect {...register("preset")}>
-                {PRESET_IDS.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`presetsShort.${p}`)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            {social ? (
+              <>
+                <Label className="grid gap-1.5">
+                  {t("tournaments.racePoints")}
+                  <NativeSelect {...register("racePoints")}>
+                    {RACE_TOTALS.map((n) => (
+                      <option key={n} value={n}>
+                        {t("tournaments.pointsN", { count: n })}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Label>
+                <Label className="grid gap-1.5">
+                  {t("tournaments.roundCount")}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={30}
+                    inputMode="numeric"
+                    {...register("rounds")}
+                  />
+                </Label>
+              </>
+            ) : (
+              <Label className="grid gap-1.5">
+                {t("tournaments.matchFormat")}
+                <NativeSelect {...register("preset")}>
+                  {PRESET_IDS.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`presetsShort.${p}`)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Label>
+            )}
             {groupsKnockout && (
               <>
                 <Label className="grid gap-1.5">
@@ -259,82 +337,133 @@ function NewTournament() {
           </div>
         </Section>
 
-        <Section
-          title={t("tournaments.pairsTitle", { count: pairs.fields.length })}
-          aside={
-            <Button type="button" variant="outline" size="sm" onClick={seedByLevel}>
-              {t("tournaments.seedByLevel")}
-            </Button>
-          }
-        >
-          <ListCard>
-            {pairs.fields.map((f, i) => (
-              <fieldset
-                key={f.id}
-                className="grid grid-cols-[1fr_1fr_4.5rem_auto] items-end gap-2 p-3"
-                data-testid="pair-row"
-              >
-                <legend className="sr-only">{t("tournaments.pairN", { n: i + 1 })}</legend>
-                <Label className="grid gap-1 text-xs">
-                  {t("tournaments.player1")}
-                  <NativeSelect {...register(`pairs.${i}.p1`)}>
-                    <option value="">{t("tournaments.choose")}</option>
-                    {players?.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.displayName}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </Label>
-                <Label className="grid gap-1 text-xs">
-                  {t("tournaments.player2")}
-                  <NativeSelect {...register(`pairs.${i}.p2`)}>
-                    <option value="">{t("tournaments.choose")}</option>
-                    {players?.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.displayName}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </Label>
-                <Label className="grid gap-1 text-xs">
-                  {t("tournaments.seed")}
-                  <Input
-                    type="number"
-                    min={1}
-                    max={64}
-                    inputMode="numeric"
-                    {...register(`pairs.${i}.seed`)}
-                  />
-                </Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("tournaments.removePair", { n: i + 1 })}
-                  disabled={pairs.fields.length <= 2}
-                  onClick={() => pairs.remove(i)}
+        {social ? (
+          <Section title={t("tournaments.playersTitle", { count: socialPlayers.fields.length })}>
+            <p className="text-muted-foreground text-sm">
+              {values.format === "mexicano"
+                ? t("tournaments.mexicanoHint")
+                : t("tournaments.americanoHint")}
+            </p>
+            <ListCard>
+              {socialPlayers.fields.map((f, i) => (
+                <div
+                  key={f.id}
+                  className="grid grid-cols-[1fr_auto] items-end gap-2 p-3"
+                  data-testid="player-row"
                 >
-                  <Trash2Icon />
-                </Button>
-              </fieldset>
-            ))}
-          </ListCard>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => pairs.append(emptyPair(pairs.fields.length + 1))}
-            disabled={pairs.fields.length >= 64}
+                  <Label className="grid gap-1 text-xs">
+                    {t("tournaments.playerN", { n: i + 1 })}
+                    <NativeSelect {...register(`players.${i}.pid`)}>
+                      <option value="">{t("tournaments.choose")}</option>
+                      {players?.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.displayName}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("tournaments.removePlayer", { n: i + 1 })}
+                    disabled={socialPlayers.fields.length <= 4}
+                    onClick={() => socialPlayers.remove(i)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </div>
+              ))}
+            </ListCard>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => socialPlayers.append({ pid: "" })}
+              disabled={socialPlayers.fields.length >= 24}
+            >
+              <PlusIcon />
+              {t("tournaments.addPlayer")}
+            </Button>
+          </Section>
+        ) : (
+          <Section
+            title={t("tournaments.pairsTitle", { count: pairs.fields.length })}
+            aside={
+              <Button type="button" variant="outline" size="sm" onClick={seedByLevel}>
+                {t("tournaments.seedByLevel")}
+              </Button>
+            }
           >
-            <PlusIcon />
-            {t("tournaments.addPair")}
-          </Button>
-        </Section>
+            <ListCard>
+              {pairs.fields.map((f, i) => (
+                <fieldset
+                  key={f.id}
+                  className="grid grid-cols-[1fr_1fr_4.5rem_auto] items-end gap-2 p-3"
+                  data-testid="pair-row"
+                >
+                  <legend className="sr-only">{t("tournaments.pairN", { n: i + 1 })}</legend>
+                  <Label className="grid gap-1 text-xs">
+                    {t("tournaments.player1")}
+                    <NativeSelect {...register(`pairs.${i}.p1`)}>
+                      <option value="">{t("tournaments.choose")}</option>
+                      {players?.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.displayName}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Label>
+                  <Label className="grid gap-1 text-xs">
+                    {t("tournaments.player2")}
+                    <NativeSelect {...register(`pairs.${i}.p2`)}>
+                      <option value="">{t("tournaments.choose")}</option>
+                      {players?.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.displayName}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Label>
+                  <Label className="grid gap-1 text-xs">
+                    {t("tournaments.seed")}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={64}
+                      inputMode="numeric"
+                      {...register(`pairs.${i}.seed`)}
+                    />
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("tournaments.removePair", { n: i + 1 })}
+                    disabled={pairs.fields.length <= 2}
+                    onClick={() => pairs.remove(i)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </fieldset>
+              ))}
+            </ListCard>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => pairs.append(emptyPair(pairs.fields.length + 1))}
+              disabled={pairs.fields.length >= 64}
+            >
+              <PlusIcon />
+              {t("tournaments.addPair")}
+            </Button>
+          </Section>
+        )}
 
         <Section
           title={t("tournaments.preview")}
           aside={
-            view && (
+            view &&
+            values.format !== "americano" && (
               <Button
                 type="button"
                 variant="outline"
@@ -377,51 +506,54 @@ function NewTournament() {
                   </div>
                 )}
                 {values.format === "single_elim" && <Bracket view={view} />}
-                <fieldset className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                  <legend className="sr-only">{t("tournaments.swap")}</legend>
-                  <Label htmlFor={`${id}-swap-a`} className="sr-only">
-                    {t("tournaments.swapFirst")}
-                  </Label>
-                  <NativeSelect
-                    id={`${id}-swap-a`}
-                    value={swapA}
-                    onChange={(e) => setSwapA(e.target.value)}
-                  >
-                    <option value="">{t("tournaments.swapFirst")}</option>
-                    {values.pairs.map((p) => (
-                      <option key={p.entryId} value={p.entryId}>
-                        {pairName(p)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <Label htmlFor={`${id}-swap-b`} className="sr-only">
-                    {t("tournaments.swapSecond")}
-                  </Label>
-                  <NativeSelect
-                    id={`${id}-swap-b`}
-                    value={swapB}
-                    onChange={(e) => setSwapB(e.target.value)}
-                  >
-                    <option value="">{t("tournaments.swapSecond")}</option>
-                    {values.pairs.map((p) => (
-                      <option key={p.entryId} value={p.entryId}>
-                        {pairName(p)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!swapA || !swapB || swapA === swapB}
-                    onClick={() => {
-                      setSwaps((s) => [...s, [swapA, swapB]]);
-                      setSwapA("");
-                      setSwapB("");
-                    }}
-                  >
-                    {t("tournaments.swap")}
-                  </Button>
-                </fieldset>
+                {social && <FixtureList view={view} />}
+                {!social && (
+                  <fieldset className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <legend className="sr-only">{t("tournaments.swap")}</legend>
+                    <Label htmlFor={`${id}-swap-a`} className="sr-only">
+                      {t("tournaments.swapFirst")}
+                    </Label>
+                    <NativeSelect
+                      id={`${id}-swap-a`}
+                      value={swapA}
+                      onChange={(e) => setSwapA(e.target.value)}
+                    >
+                      <option value="">{t("tournaments.swapFirst")}</option>
+                      {values.pairs.map((p) => (
+                        <option key={p.entryId} value={p.entryId}>
+                          {pairName(p)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <Label htmlFor={`${id}-swap-b`} className="sr-only">
+                      {t("tournaments.swapSecond")}
+                    </Label>
+                    <NativeSelect
+                      id={`${id}-swap-b`}
+                      value={swapB}
+                      onChange={(e) => setSwapB(e.target.value)}
+                    >
+                      <option value="">{t("tournaments.swapSecond")}</option>
+                      {values.pairs.map((p) => (
+                        <option key={p.entryId} value={p.entryId}>
+                          {pairName(p)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!swapA || !swapB || swapA === swapB}
+                      onClick={() => {
+                        setSwaps((s) => [...s, [swapA, swapB]]);
+                        setSwapA("");
+                        setSwapB("");
+                      }}
+                    >
+                      {t("tournaments.swap")}
+                    </Button>
+                  </fieldset>
+                )}
               </div>
             )
           )}

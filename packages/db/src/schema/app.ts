@@ -47,6 +47,8 @@ export const players = pgTable(
     preferredSide: text("preferred_side"),
     dominantHand: text("dominant_hand"),
     club: text("club"),
+    // S9 D11: an alias to the player this one was merged into; derived views resolve it.
+    mergedInto: text("merged_into"),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
     deletedAt: ts("deleted_at"),

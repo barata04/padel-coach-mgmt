@@ -12,6 +12,7 @@ export interface PlayerProfileInput {
   readonly preferredSide?: "drive" | "reves" | "both" | null;
   readonly dominantHand?: "right" | "left" | null;
   readonly club?: string | null;
+  readonly mergedInto?: string | null;
 }
 
 export interface PlayerInput extends PlayerProfileInput {
@@ -26,7 +27,14 @@ export interface PlayerInput extends PlayerProfileInput {
 /** `applied`: written. `stale`: the server copy is as new or newer (last write wins, S3 D8). */
 export type SaveResult = "applied" | "stale" | "forbidden";
 
-const PROFILE_KEYS = ["fullName", "level", "preferredSide", "dominantHand", "club"] as const;
+const PROFILE_KEYS = [
+  "fullName",
+  "level",
+  "preferredSide",
+  "dominantHand",
+  "club",
+  "mergedInto",
+] as const;
 
 /** The profile fields the input names, for an update. */
 function profileUpdate(p: PlayerProfileInput): PlayerProfileInput {
@@ -46,6 +54,7 @@ export async function savePlayer(db: Db, ownerId: string, p: PlayerInput): Promi
     preferredSide: p.preferredSide ?? null,
     dominantHand: p.dominantHand ?? null,
     club: p.club ?? null,
+    mergedInto: p.mergedInto ?? null,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
     deletedAt: p.deletedAt ?? null,

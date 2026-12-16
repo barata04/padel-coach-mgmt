@@ -1,0 +1,1 @@
+ALTER TABLE "players" ADD COLUMN "merged_into" text;

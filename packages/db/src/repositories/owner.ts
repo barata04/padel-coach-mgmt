@@ -1,8 +1,9 @@
 // The owner account and its one-time setup token (S3 D2, D9).
+import { randomUUID } from "node:crypto";
 import { count, eq, gt, lt, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { magicLinkSend, ownerSetupToken } from "../schema/app.ts";
-import { passkey, user } from "../schema/auth.ts";
+import { passkey, session, user } from "../schema/auth.ts";
 
 export async function countUsers(db: Db): Promise<number> {
   const [row] = await db.select({ n: count() }).from(user);
@@ -12,6 +13,33 @@ export async function countUsers(db: Db): Promise<number> {
 export async function findUserByEmail(db: Db, email: string) {
   const [row] = await db.select().from(user).where(eq(user.email, email));
   return row ?? null;
+}
+
+/**
+ * The owner's account, created ahead of the first passkey when demo data needs an owner (S7).
+ * Passkey setup then finds it by email instead of creating one.
+ */
+export async function ensureOwner(db: Db, email: string): Promise<string> {
+  await db
+    .insert(user)
+    .values({ id: randomUUID(), email, name: email, emailVerified: true })
+    .onConflictDoNothing({ target: user.email });
+  const row = await findUserByEmail(db, email);
+  if (!row) throw new Error("owner account missing after insert");
+  return row.id;
+}
+
+/** Stores a session for a user with a known token (the S7 load test's scorers). */
+export async function putSession(
+  db: Db,
+  userId: string,
+  token: string,
+  expiresAt: Date,
+): Promise<void> {
+  await db
+    .insert(session)
+    .values({ id: randomUUID(), userId, token, expiresAt, userAgent: "padel-loadtest" })
+    .onConflictDoUpdate({ target: session.token, set: { expiresAt } });
 }
 
 /** Replaces any earlier token: only the latest printed one is valid. */

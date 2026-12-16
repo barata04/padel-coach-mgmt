@@ -90,3 +90,21 @@ Already settled, and not reopened here:
 4. The budget alert, the tags, the OIDC trust limited to the Environment, and the permissions boundary exist in code and show in `plan`.
 5. A load test runs and its p95 tap-to-viewer time and reconnect gaps are in the run summary.
 6. CI's IaC checks pass, and the monthly whole-cycle run is green once.
+
+## 7. Decisions made while building S7 (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Where the seed runs | RDS has no public access, so the seed can't run from the runner. It lives in the API (`apps/api/src/seed/`) and is bundled as `dist/seed-demo.mjs`, a one-off ECS task next to migrate (§2 named `scripts/seed-demo.ts`). It writes through the repositories, as the owner, whose account it creates ahead of the first passkey; passkey setup then finds that account by email. Ids come from labels, so a second run writes nothing new. It refuses to run with `APP_ENV=production`. |
+| B2 | Load test sign-in | A passkey can't be used from k6. With `loadtest: true`, the workflow makes a random token, the seed stores a session for the owner with it (expiring with the stack), and the workflow signs it into a cookie the way Better Auth does, using the stack's auth secret from SSM. An API test proves the real auth accepts that cookie and rejects a forged one. Without `loadtest`, no such session exists. |
+| B3 | Client address behind the ALB | The per-client stream limit (S5 D7) read only Cloudflare's header, so behind the ALB every viewer would have shared one key. `CLIENT_IP_HEADER` (default `cf-connecting-ip`) is `x-forwarded-for` on AWS, where the API takes the last entry, the one the ALB added. A load test raises `LIVE_MAX_PER_IP` to 2,000, because one runner opens every viewer. |
+| B4 | Migrate before the new image serves | `up` applies with both services at 0 tasks, runs the migrate task and the seed, then applies again with the services running and waits until they're stable. On a live stack this stops the app for a few minutes; for a demo copy that is simpler and safer than keeping old and new task definitions apart. |
+| B5 | Where the budget lives | In `infra/bootstrap`, not in the stack (§2 put it in `envs/aws-ondemand`). A budget destroyed with the stack couldn't warn about what a failed teardown left behind. |
+| B6 | Permissions boundary | The `padel-ondemand-ci` role and every role it creates carry one boundary: the stack's services; eu-central-1 only, except the global IAM, Route 53 and STS; the state bucket's `aws-ondemand/` keys only; IAM roles named `padel-ondemand-*` only. The role may create roles only with that boundary attached. Production's SES identity and SMTP user are out of its reach. |
+| B7 | SSE in k6 | k6 itself can't read event streams. The workflow builds k6 v2.4.0 with xk6-sse v0.2.0 (Apache-2.0, compatible with AGPL-3.0) using the `grafana/xk6` image. Scorers and viewers are separate virtual users, so tap to viewer is reported as sync p95 plus delivery p95, an upper bound. The thresholds are sync under 500 ms, delivery under 1.5 s and no gaps. |
+| B8 | TLS to RDS | `rds.force_ssl` is on. The API connects with `sslmode=no-verify`, because the RDS CA isn't in the image; traffic never leaves the VPC. |
+| B9 | Guardrail scripts | The expiry, teardown and leftover logic is pure TypeScript in a new private package, `packages/ops`, with unit tests (fixtures for an empty and a non-empty account). The workflow runs its CLI with Node 26, which strips types natively. |
+| B10 | Pull request plans | `infra.yml` plans `envs/aws-ondemand` too, with the read-only plan role (given read access to the stack's services) and placeholder images. It doesn't take the state lock. |
+| B11 | First real run | No AWS account or domain exists yet, so nothing was applied. The code is checked by `tofu validate`, tflint and the unit and integration tests. Done-when items 1–3, 5 and 6 need the first `up`, which the owner starts after the setup in runbook §6. The xk6 build and the cost estimate are confirmed then. |
+

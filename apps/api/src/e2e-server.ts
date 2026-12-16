@@ -47,6 +47,7 @@ const env: Env = {
   SMTP_PORT: 587,
   LIVE_MAX_STREAMS: 2000,
   LIVE_MAX_PER_IP: 1000,
+  CLIENT_IP_HEADER: "cf-connecting-ip",
   DATABASE_URL: url.toString(),
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456",
   OWNER_EMAIL: "owner@e2e.test",

@@ -40,6 +40,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@padel-coach-mgmt/ops": "workspace:*",
     "@padel-coach-mgmt/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/nodemailer": "8.0.2",

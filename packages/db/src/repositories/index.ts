@@ -31,9 +31,11 @@ export {
   countPasskeys,
   countUsers,
   deleteSetupToken,
+  ensureOwner,
   findUserByEmail,
   getSetupToken,
   ping,
+  putSession,
   putSetupToken,
   tryRecordMagicLinkSend,
 } from "./owner.ts";

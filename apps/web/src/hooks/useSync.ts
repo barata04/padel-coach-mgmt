@@ -21,16 +21,26 @@ export function useSync() {
   useEffect(() => {
     const store = useSyncStore.getState;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let dueAt = Number.POSITIVE_INFINITY;
     let failures = 0;
     let stopped = false;
 
+    /**
+     * Runs a pass in `ms`, unless one is already due sooner: a pass that ends with events still
+     * pending (added while it ran) must not push back the short timer those events started.
+     */
     const schedule = (ms: number) => {
+      const at = Date.now() + ms;
+      if (timer !== undefined && dueAt <= at) return;
       clearTimeout(timer);
+      dueAt = at;
       timer = setTimeout(() => void run(), ms);
     };
 
     async function run() {
       clearTimeout(timer);
+      timer = undefined;
+      dueAt = Number.POSITIVE_INFINITY;
       if (stopped) return;
       if (!navigator.onLine) {
         store().setPhase("offline");

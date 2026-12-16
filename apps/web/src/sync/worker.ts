@@ -256,14 +256,17 @@ export async function outboxCounts(db: AppDB) {
  * alone stays the same then).
  */
 export async function outboxSignature(db: AppDB): Promise<string> {
-  const [events, players, matches] = await Promise.all([
-    db.events.where("sync").equals("pending").count(),
+  const [pendingKeys, players, matches] = await Promise.all([
+    // The keys, not a count: a pass can ack one event while another is added in the same tick,
+    // and an unchanged count would leave the new one waiting for the 30 s timer.
+    db.events.where("sync").equals("pending").primaryKeys(),
     db.players.filter((p) => p.uploadedVersion !== p.updatedAt).toArray(),
     db.matches
       .filter((m) => !m.localOnly && !m.leaseLost && m.uploadedVersion !== m.updatedAt)
       .toArray(),
   ]);
-  if (events + players.length + matches.length === 0) return "";
+  if (pendingKeys.length + players.length + matches.length === 0) return "";
+  const events = pendingKeys.map((k) => (Array.isArray(k) ? k.join(":") : String(k))).join(",");
   const edits = [...players, ...matches].map((x) => `${x.id}@${x.updatedAt}`).sort();
   return `${events}|${edits.join(",")}`;
 }

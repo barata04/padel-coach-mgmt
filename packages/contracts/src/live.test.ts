@@ -24,7 +24,7 @@ const start: MatchEvent = {
   id: "start",
   firstServer: "A1",
   serveOrder: ["A1", "B1", "A2", "B2"],
-  startSide: { A: "left", B: "right" },
+  startSide: { A: "left" },
 };
 const point = (winner: Team): MatchEvent => ({ type: "PointPlayed", id: `p${++n}`, winner });
 const points = (pattern: string) => [...pattern].map((c) => point(c as Team));

@@ -29,8 +29,11 @@ export interface MatchFormat {
   readonly finalSet: FinalSet;
 }
 
+export type PointOutcomeKind =
+  "winner" | "unforced_error" | "forced_error" | "double_fault" | "ace";
+
 export interface PointDetail {
-  readonly outcome?: "winner" | "unforced_error" | "forced_error" | "double_fault" | "ace";
+  readonly outcome?: PointOutcomeKind;
   readonly byPlayer?: PlayerRef;
   readonly shotType?: string;
   readonly zone?: string;
@@ -54,7 +57,22 @@ export type MatchEvent =
       readonly winner: Team;
       readonly detail?: PointDetail;
     }
-  /** Undo. The target is a PointPlayed, ServerChosen, ServeOrderChanged or SidesCorrected. */
+  /**
+   * How a point ended and by whom (L2, S6 D1). Never changes the score; the latest annotation
+   * of a point wins over earlier ones and over the point's own `detail`.
+   */
+  | {
+      readonly type: "PointAnnotated";
+      readonly id: string;
+      readonly targetEventId: string;
+      readonly outcome: PointOutcomeKind;
+      /** Filled in with the server for an ace or a double fault when absent. */
+      readonly byPlayer?: PlayerRef;
+    }
+  /**
+   * Undo. The target is a PointPlayed, PointAnnotated, ServerChosen, ServeOrderChanged or
+   * SidesCorrected.
+   */
   | { readonly type: "PointVoided"; readonly id: string; readonly targetEventId: string }
   /** Which player of the pair due to serve serves now; only in a server choice window (spec §4.4). */
   | { readonly type: "ServerChosen"; readonly id: string; readonly player: PlayerRef }
@@ -215,7 +233,11 @@ export type ErrorCode =
   | "WINNER_REQUIRED"
   | "DUPLICATE_EVENT_ID"
   | "SERVER_CHOICE_CLOSED"
-  | "WRONG_PAIR_TO_SERVE";
+  | "WRONG_PAIR_TO_SERVE"
+  | "UNKNOWN_ANNOTATION_TARGET"
+  | "INVALID_ANNOTATION_TARGET"
+  | "OUTCOME_MISMATCH"
+  | "INVALID_ANNOTATION_PLAYER";
 
 export interface EngineError {
   readonly code: ErrorCode;
@@ -231,6 +253,8 @@ export interface ApplyOutput {
   readonly state: MatchState;
   readonly milestones: readonly Milestone[];
   readonly point?: PointRecord;
+  /** For a PointAnnotated: the tagged point's record, with its new detail. */
+  readonly annotated?: PointRecord;
 }
 
 export interface ReplayOutput {

@@ -10,6 +10,7 @@ import type {
   Milestone,
   PlayerRef,
   PointDetail,
+  PointOutcomeKind,
   ReplayOutput,
   ServeOrder,
   Side,
@@ -95,6 +96,17 @@ export class Log {
     return this.push({ type: "PointVoided", id: this.nextId(), targetEventId: target });
   }
 
+  /** Tag a point (L2, S6 D1); by default the latest effective point. */
+  annotate(outcome: PointOutcomeKind, byPlayer?: PlayerRef, targetId?: string): this {
+    return this.push({
+      type: "PointAnnotated",
+      id: this.nextId(),
+      targetEventId: targetId ?? this.latestEffectivePointId(),
+      outcome,
+      ...(byPlayer ? { byPlayer } : {}),
+    });
+  }
+
   /** Choose who serves now within the pair due to serve (ServerChosen). */
   choose(player: PlayerRef): this {
     return this.push({ type: "ServerChosen", id: this.nextId(), player });
@@ -107,11 +119,18 @@ export class Log {
       "ServerChosen",
       "ServeOrderChanged",
       "SidesCorrected",
+      "PointAnnotated",
     ]);
     const voided = new Set(
       this.events.flatMap((e) => (e.type === "PointVoided" ? [e.targetEventId] : [])),
     );
-    const target = this.events.findLast((e) => undoable.has(e.type) && !voided.has(e.id));
+    // An annotation of a voided point has no effect left to undo.
+    const target = this.events.findLast(
+      (e) =>
+        undoable.has(e.type) &&
+        !voided.has(e.id) &&
+        !(e.type === "PointAnnotated" && voided.has(e.targetEventId)),
+    );
     if (!target) throw new Error("nothing to undo");
     return this.void(target.id);
   }

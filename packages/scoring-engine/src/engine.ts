@@ -343,13 +343,27 @@ interface Ledger {
   typeOf(id: string): MatchEvent["type"] | undefined;
   isVoided(id: string): boolean;
   log(): readonly MatchEvent[];
+  /** The record of an effective point, for annotations. */
+  point(id: string): PointRecord | undefined;
 }
 
-const ledgerOf = ({ engine }: MatchState): Ledger => ({
-  typeOf: (id) => (Object.hasOwn(engine.seen, id) ? engine.seen[id] : undefined),
-  isVoided: (id) => engine.voided.includes(id),
-  log: () => engine.log,
-});
+const ledgerOf = (state: MatchState): Ledger => {
+  const { engine } = state;
+  // Only an annotation needs point records; apply() rebuilds them from the log then.
+  let points: Map<string, PointRecord> | undefined;
+  return {
+    typeOf: (id) => (Object.hasOwn(engine.seen, id) ? engine.seen[id] : undefined),
+    isVoided: (id) => engine.voided.includes(id),
+    log: () => engine.log,
+    point: (id) => {
+      if (!points) {
+        const r = run(state.format, engine.log);
+        points = new Map(r.ok ? r.points.map((p) => [p.eventId, p]) : []);
+      }
+      return points.get(id);
+    },
+  };
+};
 
 export function apply(state: MatchState, event: MatchEvent): Result<ApplyOutput> {
   const r = step(state, event, ledgerOf(state));
@@ -363,16 +377,17 @@ export function apply(state: MatchState, event: MatchEvent): Result<ApplyOutput>
         ? { ...r.state.engine, seen, voided: [...engine.voided, event.targetEventId] }
         : { ...r.state.engine, log: [...engine.log, event], seen, voided: engine.voided },
   };
-  return r.point
-    ? { ok: true, state: next, milestones: r.milestones, point: r.point }
-    : { ok: true, state: next, milestones: r.milestones };
+  if (r.point) return { ok: true, state: next, milestones: r.milestones, point: r.point };
+  if (r.annotated) return { ok: true, state: next, milestones: [], annotated: r.annotated };
+  return { ok: true, state: next, milestones: r.milestones };
 }
 
 function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
   if (ledger.typeOf(e.id) !== undefined) {
     return fail("DUPLICATE_EVENT_ID", e.id, `Event id ${e.id} was already used`);
   }
-  if (s.status === "finished" && e.type !== "PointVoided") {
+  // Undo and tagging stay possible once the match is over (S6: tag points afterwards).
+  if (s.status === "finished" && e.type !== "PointVoided" && e.type !== "PointAnnotated") {
     return fail("MATCH_FINISHED", e.id, "The match is finished");
   }
 
@@ -525,12 +540,67 @@ function step(s: MatchState, e: MatchEvent, ledger: Ledger): Step {
 
     case "PointVoided":
       return voidPoint(s, e, ledger);
+
+    case "PointAnnotated":
+      return annotate(s, e, ledger);
   }
 }
 
-/** Event types `PointVoided` may target (spec §4.7, decision 14). */
+/** Checks a PointAnnotated against its point (S6 §2) and returns the point's new record. */
+function annotate(
+  s: MatchState,
+  e: Extract<MatchEvent, { type: "PointAnnotated" }>,
+  ledger: Ledger,
+): Step {
+  const targetType = ledger.typeOf(e.targetEventId);
+  if (targetType === undefined) {
+    return fail("UNKNOWN_ANNOTATION_TARGET", e.id, `No event with id ${e.targetEventId}`);
+  }
+  const point = targetType === "PointPlayed" ? ledger.point(e.targetEventId) : undefined;
+  if (!point || ledger.isVoided(e.targetEventId)) {
+    return fail(
+      "INVALID_ANNOTATION_TARGET",
+      e.id,
+      `Only a point that counts can be annotated, not ${e.targetEventId}`,
+    );
+  }
+  const serving = teamOf(point.server);
+  const onServe = e.outcome === "ace" || e.outcome === "double_fault";
+  if (onServe) {
+    const expected = e.outcome === "ace" ? serving : other(serving);
+    if (point.winner !== expected) {
+      return fail(
+        "OUTCOME_MISMATCH",
+        e.id,
+        `An ${e.outcome === "ace" ? "ace is won by the serving" : "double fault is won by the receiving"} pair`,
+      );
+    }
+    if (e.byPlayer && e.byPlayer !== point.server) {
+      return fail("INVALID_ANNOTATION_PLAYER", e.id, `${point.server} served this point`);
+    }
+  } else if (e.byPlayer) {
+    const pair = e.outcome === "winner" ? point.winner : other(point.winner);
+    if (teamOf(e.byPlayer) !== pair) {
+      return fail(
+        "INVALID_ANNOTATION_PLAYER",
+        e.id,
+        `A ${e.outcome.replace("_", " ")} is by a player of pair ${pair}`,
+      );
+    }
+  }
+  const byPlayer = onServe ? point.server : e.byPlayer;
+  const { outcome: _o, byPlayer: _b, ...kept } = point.detail ?? {};
+  const annotated: PointRecord = {
+    ...point,
+    detail: { ...kept, outcome: e.outcome, ...(byPlayer ? { byPlayer } : {}) },
+  };
+  return { ok: true, state: s, milestones: [], annotated };
+}
+
+/** Event types `PointVoided` may target (spec §4.7, decision 14; S6 D1). */
 const UNDOABLE: ReadonlySet<MatchEvent["type"]> = new Set([
   "PointPlayed",
+  "PointAnnotated",
   "ServerChosen",
   "ServeOrderChanged",
   "SidesCorrected",
@@ -555,7 +625,14 @@ function voidPoint(
       `Only points and corrections can be voided, not ${targetType}`,
     );
   }
-  const log = ledger.log().filter((x) => x.id !== e.targetEventId);
+  // A voided point takes its annotations with it.
+  const log = ledger
+    .log()
+    .filter(
+      (x) =>
+        x.id !== e.targetEventId &&
+        !(x.type === "PointAnnotated" && x.targetEventId === e.targetEventId),
+    );
   const rebuilt = run(s.format, log);
   if (!rebuilt.ok) {
     return fail(
@@ -580,13 +657,19 @@ function run(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayO
   let log: MatchEvent[] = [];
   const seen = new Map<string, MatchEvent["type"]>();
   const voided: string[] = [];
+  let milestones: Milestone[] = [];
+  let points: PointRecord[] = [];
+  /** Event id → index in `points`, so annotations stay O(1) and a replay linear. */
+  let pointAt = new Map<string, number>();
   const ledger: Ledger = {
     typeOf: (id) => seen.get(id),
     isVoided: (id) => voided.includes(id),
     log: () => log,
+    point: (id) => {
+      const i = pointAt.get(id);
+      return i === undefined ? undefined : points[i];
+    },
   };
-  let milestones: Milestone[] = [];
-  let points: PointRecord[] = [];
   for (const e of events) {
     const r = step(state, e, ledger);
     if (!r.ok) return r;
@@ -597,10 +680,15 @@ function run(format: MatchFormat, events: readonly MatchEvent[]): Result<ReplayO
       voided.push((e as Extract<MatchEvent, { type: "PointVoided" }>).targetEventId);
       milestones = r.rebuilt.milestones;
       points = r.rebuilt.points;
+      pointAt = new Map(points.map((p, i) => [p.eventId, i]));
     } else {
       log.push(e);
       milestones.push(...r.milestones);
-      if (r.point) points.push(r.point);
+      if (r.point) {
+        pointAt.set(r.point.eventId, points.length);
+        points.push(r.point);
+      }
+      if (r.annotated) points[r.annotated.index] = r.annotated;
     }
   }
   const engine = {
@@ -621,5 +709,11 @@ export function effectiveEvents(events: readonly MatchEvent[]): MatchEvent[] {
   const voided = new Set(
     events.flatMap((e) => (e.type === "PointVoided" ? [e.targetEventId] : [])),
   );
-  return events.filter((e) => e.type !== "PointVoided" && !voided.has(e.id));
+  // An annotation of a voided point has nothing left to describe (S6 D1).
+  return events.filter(
+    (e) =>
+      e.type !== "PointVoided" &&
+      !voided.has(e.id) &&
+      !(e.type === "PointAnnotated" && voided.has(e.targetEventId)),
+  );
 }

@@ -33,8 +33,16 @@ export const MatchFormat = z
     path: ["tieBreakAt"],
   });
 
+export const PointOutcomeKind = z.enum([
+  "winner",
+  "unforced_error",
+  "forced_error",
+  "double_fault",
+  "ace",
+]);
+
 export const PointDetail = z.object({
-  outcome: z.enum(["winner", "unforced_error", "forced_error", "double_fault", "ace"]).optional(),
+  outcome: PointOutcomeKind.optional(),
   byPlayer: PlayerRef.optional(),
   shotType: z.string().max(64).optional(),
   zone: z.string().max(64).optional(),
@@ -58,6 +66,13 @@ export const MatchEvent = z.discriminatedUnion("type", [
     detail: PointDetail.optional(),
   }),
   z.object({ type: z.literal("PointVoided"), id: Id, targetEventId: Id }),
+  z.object({
+    type: z.literal("PointAnnotated"),
+    id: Id,
+    targetEventId: Id,
+    outcome: PointOutcomeKind,
+    byPlayer: PlayerRef.optional(),
+  }),
   z.object({ type: z.literal("ServerChosen"), id: Id, player: PlayerRef }),
   z.object({ type: z.literal("ServeOrderChanged"), id: Id, serveOrder: ServeOrder }),
   z.object({ type: z.literal("SidesCorrected"), id: Id, sides: Sides }),

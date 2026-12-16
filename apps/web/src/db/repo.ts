@@ -369,7 +369,7 @@ export async function importMatch(db: AppDB, data: unknown): Promise<ImportResul
         sync: "pending",
         matchId: match.id,
         event:
-          e.event.type === "PointVoided"
+          e.event.type === "PointVoided" || e.event.type === "PointAnnotated"
             ? { ...e.event, id: mapId(e.event.id), targetEventId: mapId(e.event.targetEventId) }
             : { ...e.event, id: mapId(e.event.id) },
       }));

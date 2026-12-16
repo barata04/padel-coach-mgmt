@@ -120,6 +120,7 @@ export class Log {
       "ServeOrderChanged",
       "SidesCorrected",
       "PointAnnotated",
+      "PositionsSet",
     ]);
     const voided = new Set(
       this.events.flatMap((e) => (e.type === "PointVoided" ? [e.targetEventId] : [])),
@@ -137,6 +138,11 @@ export class Log {
 
   serveOrder(order: ServeOrder): this {
     return this.push({ type: "ServeOrderChanged", id: this.nextId(), serveOrder: order });
+  }
+
+  /** Who plays drive and revés for a pair (S9 D2). */
+  positions(team: Team, drive: PlayerRef, reves: PlayerRef): this {
+    return this.push({ type: "PositionsSet", id: this.nextId(), team, drive, reves });
   }
 
   sides(a: Side): this {

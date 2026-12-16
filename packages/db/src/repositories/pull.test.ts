@@ -78,6 +78,17 @@ async function drainPlayers(ownerId: string, cursor: string | null, limit = 500)
  */
 const eventually = <T>(read: () => Promise<T>) => expect.poll(read, { timeout: 5000 });
 
+async function drainAll(ownerId: string) {
+  const items = [];
+  let c: string | null = null;
+  for (;;) {
+    const p = await playersChangedSince(t.db, ownerId, c);
+    items.push(...p.items);
+    c = p.cursor;
+    if (!p.more) return items;
+  }
+}
+
 const run = hasTestDatabase() ? describe : describe.skip;
 
 run("pull and takeover against Postgres (S3b)", () => {
@@ -99,8 +110,44 @@ run("pull and takeover against Postgres (S3b)", () => {
 
     await savePlayer(t.db, a, { ...player(p1, T1), deletedAt: T1 });
     await eventually(async () => (await playersChangedSince(t.db, a, first.cursor)).items).toEqual([
-      { id: p1, displayName: p1, isGuest: false, createdAt: T0, updatedAt: T1, deletedAt: T1 },
+      {
+        id: p1,
+        displayName: p1,
+        isGuest: false,
+        fullName: null,
+        level: null,
+        preferredSide: null,
+        dominantHand: null,
+        club: null,
+        createdAt: T0,
+        updatedAt: T1,
+        deletedAt: T1,
+      },
     ]);
+  });
+
+  it("stores the player profile, clears a field on null and keeps fields left out (S3c D2)", async () => {
+    const a = await owner();
+    const id = uid("p");
+    const profile = {
+      fullName: "Ana Costa",
+      level: 4.5,
+      preferredSide: "reves",
+      dominantHand: "left",
+      club: "Club Norte",
+    } as const;
+    await savePlayer(t.db, a, { ...player(id), ...profile });
+    const pulled = async () =>
+      (await drainAll(a)).find((p) => p.id === id) as Record<string, unknown> | undefined;
+    await eventually(pulled).toMatchObject(profile);
+
+    // An older app version renames the player without knowing the profile: it is kept.
+    await savePlayer(t.db, a, { ...player(id, T1), displayName: "Ana C" });
+    await eventually(pulled).toMatchObject({ displayName: "Ana C", ...profile });
+
+    // null clears one field.
+    await savePlayer(t.db, a, { ...player(id, "2026-12-15T12:00:00.000Z"), club: null });
+    await eventually(pulled).toMatchObject({ club: null, level: 4.5 });
   });
 
   it("only returns the owner's rows", async () => {

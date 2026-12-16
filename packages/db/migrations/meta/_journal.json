@@ -15,6 +15,13 @@
       "when": 1797338311759,
       "tag": "0001_pull_change_xid",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797387024812,
+      "tag": "0002_player_profile",
+      "breakpoints": true
     }
   ]
 }

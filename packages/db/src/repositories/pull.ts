@@ -49,6 +49,11 @@ export interface PlayerChange {
   readonly id: string;
   readonly displayName: string;
   readonly isGuest: boolean;
+  readonly fullName: string | null;
+  readonly level: number | null;
+  readonly preferredSide: "drive" | "reves" | "both" | null;
+  readonly dominantHand: "right" | "left" | null;
+  readonly club: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
@@ -65,6 +70,11 @@ export async function playersChangedSince(
       id: players.id,
       displayName: players.displayName,
       isGuest: players.isGuest,
+      fullName: players.fullName,
+      level: players.level,
+      preferredSide: sql<PlayerChange["preferredSide"]>`${players.preferredSide}`,
+      dominantHand: sql<PlayerChange["dominantHand"]>`${players.dominantHand}`,
+      club: players.club,
       createdAt: isoTimestamp(players.createdAt),
       updatedAt: isoTimestamp(players.updatedAt),
       deletedAt: isoTimestampOrNull(players.deletedAt),

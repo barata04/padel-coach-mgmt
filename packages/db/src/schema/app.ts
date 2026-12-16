@@ -110,6 +110,8 @@ export const matches = pgTable(
     deletedAt: ts("deleted_at"),
     /** The public link's id while the match is shared (ADR-026, S5); null when not shared. */
     shareId: text("share_id").unique(),
+    /** L1 (who won the point) or L2 (also how it ended), S6 D2. A UI choice: the log is the same. */
+    captureLevel: text("capture_level").notNull().default("L1"),
     changeXid: changeXid(),
   },
   (t) => [
@@ -138,6 +140,28 @@ export const matchEvents = pgTable(
   (t) => [
     primaryKey({ columns: [t.matchId, t.seq] }),
     unique("match_events_client_seq_uq").on(t.matchId, t.clientSeq),
+  ],
+);
+
+/**
+ * Derived set and match summaries (S6 §3), written only by the `match-summaries` job from the
+ * event log; never the truth (ADR-001). `set_index` is null for the match's row.
+ */
+export const matchSummaries = pgTable(
+  "match_summaries",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.id),
+    scope: text("scope").notNull(),
+    setIndex: integer("set_index"),
+    basedOnSeq: integer("based_on_seq").notNull(),
+    data: jsonb("data").notNull(),
+    computedAt: ts("computed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("match_summaries_key").on(t.matchId, t.scope, t.setIndex).nullsNotDistinct(),
+    check("match_summaries_scope", sql`${t.scope} in ('set', 'match')`),
   ],
 );
 

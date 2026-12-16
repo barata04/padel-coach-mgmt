@@ -139,6 +139,9 @@ export const PairPlayers = z.tuple([Id, Id]);
  * A match as stored on the device. Its status and score are never stored: they are derived
  * from its events (ADR-001). A match with no events is scheduled and may still be edited.
  */
+export const CaptureLevel = z.enum(["L1", "L2"]);
+export type CaptureLevel = z.infer<typeof CaptureLevel>;
+
 export const MatchFields = z.object({
   id: Id,
   format: MatchFormat,
@@ -148,6 +151,8 @@ export const MatchFields = z.object({
   venue: z.string().trim().max(80).optional(),
   court: z.string().trim().max(40).optional(),
   scheduledAt: IsoDateTime.optional(),
+  /** L1 or L2 capture (S6 D2); absent means L1. Changeable during the match. */
+  captureLevel: CaptureLevel.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

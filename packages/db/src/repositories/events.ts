@@ -6,6 +6,7 @@ import { matchEvents, matches, matchScorerLease } from "../schema/app.ts";
 import { canonicalJson } from "./canonical.ts";
 import { isoTimestamp } from "./iso.ts";
 import { type Lease, touched } from "./matches.ts";
+import { type SqlExecutor, sqlExecutor } from "./summaries.ts";
 
 export interface IncomingEvent {
   readonly eventId: string;
@@ -44,6 +45,17 @@ export interface PushInput {
   readonly leaseEpoch: number;
   readonly events: readonly IncomingEvent[];
   readonly validate: ValidateEvents;
+  /**
+   * Runs inside the transaction after new events are stored, with the match's format, the log
+   * before and the accepted payloads, and an executor on the transaction: where jobs that the
+   * events trigger are enqueued (ADR-021, S6 §2). Throwing rolls the batch back.
+   */
+  readonly afterAccept?: (args: {
+    readonly format: MatchFormat;
+    readonly before: readonly unknown[];
+    readonly accepted: readonly unknown[];
+    readonly exec: SqlExecutor;
+  }) => Promise<void>;
 }
 
 const PRECEDING = {
@@ -209,6 +221,12 @@ export async function pushEvents(db: Db, input: PushInput): Promise<PushOutcome>
       await tx.execute(
         sql`select pg_notify('match_events', ${JSON.stringify({ matchId: input.matchId, seq: last })})`,
       );
+      await input.afterAccept?.({
+        format: match.format,
+        before: stored.map((e) => e.payload),
+        accepted: accepted.map((e) => e.payload),
+        exec: sqlExecutor(tx),
+      });
     }
     return { kind: "done", results };
   });

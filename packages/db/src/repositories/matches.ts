@@ -14,6 +14,7 @@ export interface MatchInput {
   readonly venue?: string | null;
   readonly court?: string | null;
   readonly scheduledAt?: string | null;
+  readonly captureLevel?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt?: string | null;
@@ -95,6 +96,7 @@ export async function saveMatch(
         venue: m.venue ?? null,
         court: m.court ?? null,
         scheduledAt: m.scheduledAt ?? null,
+        captureLevel: m.captureLevel ?? "L1",
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
         deletedAt: m.deletedAt ?? null,
@@ -125,7 +127,13 @@ export async function saveMatch(
       .update(matches)
       .set(
         started
-          ? { updatedAt: m.updatedAt, deletedAt: m.deletedAt ?? null, changeXid: touched }
+          ? {
+              // Only the capture level changes once a match has started (S6 D2).
+              captureLevel: m.captureLevel ?? "L1",
+              updatedAt: m.updatedAt,
+              deletedAt: m.deletedAt ?? null,
+              changeXid: touched,
+            }
           : {
               format: m.format,
               ...(await lineup(tx, ownerId, m)),
@@ -133,6 +141,7 @@ export async function saveMatch(
               venue: m.venue ?? null,
               court: m.court ?? null,
               scheduledAt: m.scheduledAt ?? null,
+              captureLevel: m.captureLevel ?? "L1",
               updatedAt: m.updatedAt,
               deletedAt: m.deletedAt ?? null,
               changeXid: touched,

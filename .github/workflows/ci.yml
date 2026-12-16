@@ -103,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, web]
+        app: [api, web, proxy, postgres]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -133,11 +133,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build (no push in S0)
+      - name: Build (pushed by release.yml, not here)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ contains(fromJSON('["proxy", "postgres"]'), matrix.app) && format('deploy/{0}/Dockerfile', matrix.app) || format('apps/{0}/Dockerfile', matrix.app) }}
           platforms: linux/${{ matrix.arch }}
           push: false
           load: true
@@ -147,6 +147,16 @@ jobs:
 
       - name: Smoke test the container
         run: |
+          if [ "${{ matrix.app }}" = proxy ]; then
+            # The edge config parses in CI's mode; production's mode needs a real Cloudflare token.
+            docker run --rm -e TLS_MODE=internal "$IMAGE" caddy validate --config /etc/caddy/Caddyfile
+            test "$(docker inspect --format '{{.Config.User}}' "$IMAGE")" != ""
+            exit 0
+          fi
+          if [ "${{ matrix.app }}" = postgres ]; then
+            docker run --rm "$IMAGE" sh -c 'wal-g --version && gosu --version'
+            exit 0
+          fi
           if [ "${{ matrix.app }}" = api ]; then
             # Throwaway smoke-test values only; real secrets are SOPS-encrypted (ADR-010).
             db=postgres://padel:padel@127.0.0.1:5432/padel
@@ -170,3 +180,70 @@ jobs:
           install_args: trivy
       - name: Trivy scan (fail on fixable HIGH/CRITICAL)
         run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$IMAGE"
+
+  iac:
+    name: IaC and deploy scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: opentofu tflint shellcheck
+      - name: tofu fmt
+        run: tofu fmt -recursive -check -diff infra
+      - name: tofu validate and tflint (every module and environment)
+        run: |
+          for d in infra/bootstrap infra/envs/* infra/modules/*; do
+            echo "::group::$d"
+            (cd "$d" && tofu init -backend=false -input=false >/dev/null && tofu validate -no-color \
+              && tflint --config "$GITHUB_WORKSPACE/infra/.tflint.hcl" --init >/dev/null \
+              && tflint --config "$GITHUB_WORKSPACE/infra/.tflint.hcl" --format compact)
+            echo "::endgroup::"
+          done
+      - name: shellcheck
+        run: shellcheck deploy/deploy.sh deploy/postgres/bin/* deploy/test/*.sh
+      - name: compose config
+        run: |
+          printf 'APP_HOST=example.test\nAPI_IMAGE=a\nWEB_IMAGE=w\nPROXY_IMAGE=p\nPOSTGRES_IMAGE=g\n' > deploy/.env
+          touch deploy/secrets.env
+          docker compose -f deploy/compose.prod.yaml config --quiet
+
+  stack:
+    name: production stack (deploy, rollout, backups)
+    needs: check
+    runs-on: ubuntu-24.04
+    env:
+      REGISTRY: local
+      SHA1: "1111111111111111111111111111111111111111"
+      SHA2: "2222222222222222222222222222222222222222"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the four images
+        run: |
+          for app in api web proxy postgres; do
+            dockerfile=apps/$app/Dockerfile
+            [ -f "$dockerfile" ] || dockerfile=deploy/$app/Dockerfile
+            docker buildx build --load -f "$dockerfile" -t "$REGISTRY/padel-coach-mgmt-$app:$SHA1" \
+              --cache-from "type=gha,scope=$app-amd64" .
+          done
+          # Release 2 changes only the API, so the rollout check measures the API (S4 D10).
+          for app in web proxy postgres; do
+            docker tag "$REGISTRY/padel-coach-mgmt-$app:$SHA1" "$REGISTRY/padel-coach-mgmt-$app:$SHA2"
+          done
+          printf 'FROM %s\nLABEL release=2\n' "$REGISTRY/padel-coach-mgmt-api:$SHA1" |
+            docker build -q -t "$REGISTRY/padel-coach-mgmt-api:$SHA2" -
+      - name: Install docker-rollout
+        run: |
+          mkdir -p ~/.docker/cli-plugins
+          curl -fsSL -o ~/.docker/cli-plugins/docker-rollout \
+            https://raw.githubusercontent.com/wowu/docker-rollout/v0.14/docker-rollout
+          echo "cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b  $HOME/.docker/cli-plugins/docker-rollout" | sha256sum -c -
+          chmod +x ~/.docker/cli-plugins/docker-rollout
+      - name: WAL-G backup and restore round trip
+        run: deploy/test/backup-roundtrip.sh
+        env:
+          POSTGRES_IMAGE: local/padel-coach-mgmt-postgres:1111111111111111111111111111111111111111
+          API_IMAGE: local/padel-coach-mgmt-api:1111111111111111111111111111111111111111
+      - name: Deploy, roll out and roll back with deploy.sh
+        run: deploy/test/stack-test.sh

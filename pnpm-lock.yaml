@@ -473,6 +473,28 @@ importers:
         specifier: 7.4.1
         version: 7.4.1
 
+  packages/analytics:
+    dependencies:
+      '@padel-coach-mgmt/scoring-engine':
+        specifier: workspace:*
+        version: link:../scoring-engine
+    devDependencies:
+      '@padel-coach-mgmt/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   packages/contracts:
     dependencies:
       '@padel-coach-mgmt/scoring-engine':

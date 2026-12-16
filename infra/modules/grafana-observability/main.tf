@@ -90,6 +90,17 @@ locals {
       severity = "warning"
       lookback = 600
     }
+    "Jobs backing up" = {
+      # Summaries are recomputed per match (S6 D7); a growing queue means the workers are stuck.
+      expr     = "max(padel_jobs_queued)"
+      above    = 50
+      for      = "15m"
+      no_data  = "OK"
+      summary  = "More than 50 summary jobs have been waiting for 15 minutes."
+      runbook  = "docs/runbook.md §2 (jobs)"
+      severity = "warning"
+      lookback = 600
+    }
     "Backup missing" = {
       # deploy/postgres/bin/backup-push reports each success; nothing for 26 hours is a failure.
       expr     = "(time() - max(max_over_time(padel_backup_last_success_seconds[27h]))) or on() vector(1e9)"
@@ -174,6 +185,9 @@ locals {
     { title = "Live messages / s", unit = "short", expr = "sum by (kind) (rate(padel_live_messages_total[5m]))" },
     { title = "Events replayed per reconnect (p95)", unit = "short", expr = "histogram_quantile(0.95, sum by (le) (rate(padel_live_replayed_bucket[15m])))" },
     { title = "Live listener reconnects", unit = "short", expr = "sum(increase(padel_live_listener_reconnects_total[1h]))" },
+    { title = "Jobs waiting (S6)", unit = "short", expr = "max by (queue) (padel_jobs_queued)" },
+    { title = "Job run time p95", unit = "s", expr = "histogram_quantile(0.95, sum by (le, queue) (rate(padel_jobs_duration_seconds_bucket[15m])))" },
+    { title = "Failed job attempts", unit = "short", expr = "sum by (queue) (increase(padel_jobs_failures_total[1h]))" },
     { title = "Postgres connections", unit = "short", expr = "sum(postgresql_backends)" },
     { title = "Postgres database size", unit = "bytes", expr = "sum(postgresql_db_size_bytes)" },
     { title = "Host CPU", unit = "percentunit", expr = "1 - avg(rate(system_cpu_time_seconds_total{state=\"idle\"}[5m]))" },

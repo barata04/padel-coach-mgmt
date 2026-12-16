@@ -101,6 +101,7 @@ export interface MatchChange {
   readonly venue: string | null;
   readonly court: string | null;
   readonly scheduledAt: string | null;
+  readonly captureLevel: string;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
@@ -132,6 +133,7 @@ export async function matchesChangedSince(
       venue: matches.venue,
       court: matches.court,
       scheduledAt: isoTimestampOrNull(matches.scheduledAt),
+      captureLevel: matches.captureLevel,
       createdAt: isoTimestamp(matches.createdAt),
       updatedAt: isoTimestamp(matches.updatedAt),
       deletedAt: isoTimestampOrNull(matches.deletedAt),

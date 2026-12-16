@@ -1,7 +1,7 @@
 import type { LiveSnapshot } from "@padel-coach-mgmt/contracts";
 import { describe, expect, it } from "vitest";
 import { overlayUrl } from "@/components/live/ShareLiveDialog";
-import { parseOptions, render, type Words } from "./render";
+import { parseOptions, render, setLine, type Words } from "./render";
 
 const words: Words = {
   live: "Live",
@@ -13,6 +13,7 @@ const words: Words = {
   match: "Match point",
   set: "Set point",
   break: "Break point",
+  setLine: "Set {n}: points {pa}–{pb}, breaks {ba}–{bb}",
 };
 
 const set = (A: number, B: number, winner: "A" | "B" | null) => ({
@@ -72,6 +73,30 @@ describe("overlay options", () => {
     });
     expect(url.startsWith("https://x.test/overlay/abc?")).toBe(true);
     expect(parseOptions(new URL(url).search)).toMatchObject({ pos: "br", sets: false });
+  });
+});
+
+describe("set line (S6 D9)", () => {
+  const stats = { pointsWon: { A: 30, B: 22 }, breaks: { A: 2, B: 1 } };
+  const ended = { ...set(6, 4, "A"), stats };
+  it("shows the ended set's pair numbers until a game of the next set is won", () => {
+    const s = snap({ sets: [ended, set(0, 0, null)], games: { A: 0, B: 0 } });
+    expect(setLine(s, words)).toBe("Set 1: points 30–22, breaks 2–1");
+    expect(setLine({ ...s, games: { A: 1, B: 0 } }, words)).toBeNull();
+  });
+  it("shows the last set at the end, and nothing without stats", () => {
+    const done = snap({ status: "finished", sets: [ended] });
+    expect(setLine(done, words)).toBe("Set 1: points 30–22, breaks 2–1");
+    expect(setLine(snap({ games: { A: 0, B: 0 } }), words)).toBeNull();
+  });
+  it("is in the bar layout only", () => {
+    const s = snap({ sets: [ended, set(0, 0, null)], games: { A: 0, B: 0 } });
+    const root = document.createElement("div");
+    const off = { offline: false, reconnecting: false };
+    render(root, s, null, parseOptions("?layout=bar"), words, off);
+    expect(root.querySelector("[data-testid=set-stats]")?.textContent).toContain("30–22");
+    render(root, s, null, parseOptions(""), words, off);
+    expect(root.querySelector("[data-testid=set-stats]")).toBeNull();
   });
 });
 

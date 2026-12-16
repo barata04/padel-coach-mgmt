@@ -133,3 +133,19 @@ Before any code:
 4. Jobs are enqueued in the event's transaction, idempotent, retried, and visible in the S4b metrics.
 5. The public page shows the pair-level set summary; per-player numbers are only on the owner's devices.
 6. `pnpm check` and the e2e suite pass in CI; the migration is generated and committed; the domain model lists `PointAnnotated`.
+
+## 8. Decisions made while building S6 (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Undo and tags | A `PointAnnotated` is undoable like a point. Undo takes back the newest undoable event, so a tag made after its point is undone first. Voiding a point drops its tags, and tags of a voided point are ignored on replay. Tags are allowed after the match has finished (tagging from video later). |
+| B2 | What a tag may say | The engine checks the tag against the point: an ace only if the serving pair won the point, a double fault only if it lost; a winner names a player of the winning pair, an error one of the losing pair. An ace or a double fault always names the server, filled in by the engine. The player is optional for the other outcomes ("Don't name a player" when tagging later). |
+| B3 | When jobs run | A job is enqueued by any accepted batch that can change a summary: one that changes which sets have ended or whether the match is finished, or that voids or tags a point once any set has ended (it may belong to an ended set; telling which would cost a replay per batch, and a spare job is cheap and idempotent). The match row is written only once the match has finished; set rows for every ended set. A job reads the log and replaces the rows, skipping if a newer `based_on_seq` is stored. |
+| B4 | Public set numbers | The public page and the bar overlay take their pair-level set numbers from the stream, which already reads the whole log (S5 D5): the snapshot gains `sets[i].stats` (points won, breaks) for ended sets, recomputed only when the set of ended sets changes. The stored rows (D8) can be a job behind, and a viewer should never see a set end without its numbers. `contracts` doesn't depend on `analytics`: the API passes the numbers in. |
+| B5 | Where the set card sits | In the scoreboard's own box (D5 said "the upper half"). On phones and laptops the point buttons start above the middle of the screen, so a card in the upper half could cover them. It scrolls inside the box when the table is taller. |
+| B6 | Recharts | Recharts 3.11.3 (MIT), with `react-is` as its peer dependency. ADR-015 already accepts it. A trimmed shadcn/ui `ChartContainer` (`components/ui/chart.tsx`) passes colours as CSS variables. The chart is hidden from screen readers, with its keyboard layer off; the data table under it is the accessible version. |
+| B7 | Capture level sync | `captureLevel` is a match field (default L1) that syncs like the venue. It is the only field that can still change once a match has started, both on the device and on the server, and changing it makes a new version of the match (last write wins, S3 D8). |
+| B8 | Export | The JSON export gains an optional `summaries` field (the match report). It is derived from the events, so import ignores it, and older files without it still import. |
+| B9 | Dashboard and alert | Three panels join the dashboard: jobs waiting, job run time (p95) and failed attempts. A warning alert fires when more than 50 jobs have waited for 15 minutes; the runbook says what to check. |
+| B10 | `drizzle-kit` and pg-boss | `drizzle.config.ts` sets `schemaFilter: ["public"]`, so a generated migration never touches the `pgboss` schema. |

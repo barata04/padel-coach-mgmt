@@ -7,12 +7,14 @@ export {
   type LiveMeta,
   LivePressure,
   LiveSet,
+  type LiveSetStats,
   LiveSnapshot,
   liveSnapshot,
   ShareRequest,
   ShareState,
 } from "./live.ts";
 export {
+  CaptureLevel,
   DeuceMode,
   DOMINANT_HANDS,
   DominantHand,
@@ -32,6 +34,7 @@ export {
   PlayerProfileFields,
   PlayerRef,
   PointDetail,
+  PointOutcomeKind,
   PREFERRED_SIDES,
   PreferredSide,
   ServeOrder,
@@ -40,6 +43,7 @@ export {
   StoredEvent,
   Team,
 } from "./match.ts";
+export { StoredSummary, SummariesResponse } from "./summaries.ts";
 export {
   ApiError,
   ApiErrorCode,

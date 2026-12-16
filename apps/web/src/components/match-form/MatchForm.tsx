@@ -38,6 +38,7 @@ const FormSchema = z
     b1: z.string().min(1, "required"),
     b2: z.string().min(1, "required"),
     context: z.enum(["friendly", "league", "tournament"]),
+    captureLevel: z.enum(["L1", "L2"]),
     venue: z.string().max(80),
     court: z.string().max(40),
     scheduledAt: z.string(),
@@ -85,6 +86,7 @@ function toInput(v: FormValues): MatchInput {
     pairA: [v.a1, v.a2],
     pairB: [v.b1, v.b2],
     context: v.context,
+    ...(v.captureLevel === "L2" ? { captureLevel: "L2" as const } : {}),
     ...(v.venue.trim() ? { venue: v.venue.trim() } : {}),
     ...(v.court.trim() ? { court: v.court.trim() } : {}),
     ...(v.scheduledAt ? { scheduledAt: new Date(v.scheduledAt).toISOString() } : {}),
@@ -101,6 +103,7 @@ function defaults(m?: MatchRecord): FormValues {
     b1: m?.pairB[0] ?? "",
     b2: m?.pairB[1] ?? "",
     context: m?.context ?? "friendly",
+    captureLevel: m?.captureLevel ?? "L1",
     venue: m?.venue ?? "",
     court: m?.court ?? "",
     scheduledAt: m?.scheduledAt ? toLocalInput(m.scheduledAt) : "",
@@ -143,7 +146,12 @@ export function MatchForm({
   const [customOpen, setCustomOpen] = useState(custom);
   const chosen = watch(SLOTS);
   const missing = chosen.filter((v) => !v).length;
-  const hasDetails = !!(initial?.venue || initial?.court || initial?.scheduledAt);
+  const hasDetails = !!(
+    initial?.venue ||
+    initial?.court ||
+    initial?.scheduledAt ||
+    initial?.captureLevel === "L2"
+  );
 
   function onPresetChange(value: FormValues["preset"]) {
     setValue("preset", value);
@@ -412,6 +420,13 @@ export function MatchForm({
               <option value="league">{t("context.league")}</option>
               <option value="tournament">{t("context.tournament")}</option>
             </SelectField>
+            <div className="flex flex-col gap-1">
+              <SelectField id={field("level")} label={t("l2.level")} reg={register("captureLevel")}>
+                <option value="L1">{t("l2.levelL1")}</option>
+                <option value="L2">{t("l2.levelL2")}</option>
+              </SelectField>
+              <p className="text-muted-foreground text-xs">{t("l2.levelHint")}</p>
+            </div>
             <Field id={field("when")} label={t("form.scheduledAt")}>
               <Input id={field("when")} type="datetime-local" {...register("scheduledAt")} />
             </Field>

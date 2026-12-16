@@ -157,6 +157,24 @@ run("live broadcast (S5)", () => {
     expect((await api.app.request(`/api/live/${shareId}/stream`)).status).toBe(404);
   });
 
+  it("adds each ended set's pair-level numbers, and drops them on an undo (S6 D9)", async () => {
+    const m = await newMatch(api);
+    const shareId = await m.share();
+    await m.start();
+    await m.points(`${"AAAA".repeat(5)}AAA`); // 6-0 to love: each A game on B's serve is a break
+    const setPoint = uid("sp");
+    await m.push([{ type: "PointPlayed", id: setPoint, winner: "A" }]);
+    const read = async () =>
+      (await (await api.app.request(`/api/live/${shareId}`)).json()) as {
+        sets: { stats?: unknown }[];
+      };
+    const ended = await read();
+    expect(ended.sets[0]?.stats).toEqual({ pointsWon: { A: 24, B: 0 }, breaks: { A: 3, B: 0 } });
+    expect(JSON.stringify(ended)).not.toMatch(/winners|errors|A1|B2/);
+    await m.push([{ type: "PointVoided", targetEventId: setPoint }]);
+    expect((await read()).sets[0]?.stats).toBeUndefined();
+  });
+
   it("starts a late joiner with one snapshot, then sends each new event in order", async () => {
     const m = await newMatch(api);
     await m.start();

@@ -45,3 +45,13 @@ export {
   type PlayerChange,
   playersChangedSince,
 } from "./pull.ts";
+export {
+  listSummaries,
+  type MatchLog,
+  matchLog,
+  replaceSummaries,
+  type SqlExecutor,
+  type StoredSummary,
+  type SummaryRow,
+  sqlExecutor,
+} from "./summaries.ts";

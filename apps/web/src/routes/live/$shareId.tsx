@@ -131,6 +131,7 @@ function LivePage() {
             {badge}
           </p>
         )}
+        <SetStats snapshot={snapshot} t={t} />
         {stale && snapshot.updatedAt && (
           <p className="text-night-muted">
             {t("broadcast.lastUpdate", { time: time(snapshot.updatedAt) })}
@@ -139,6 +140,49 @@ function LivePage() {
       </div>
       <footer className="p-4 text-center text-night-muted text-xs">Padel Coach Mgmt</footer>
     </Shell>
+  );
+}
+
+/** Each ended set's pair-level numbers (S6 D9); per-player numbers stay private. */
+function SetStats({ snapshot, t }: { snapshot: LiveSnapshot; t: T }) {
+  const sets = snapshot.sets.flatMap((s, i) => (s.stats ? [{ i, s, stats: s.stats }] : []));
+  if (sets.length === 0) return null;
+  return (
+    <section aria-labelledby="set-stats" className="flex flex-col gap-2" data-testid="set-stats">
+      <h2 id="set-stats" className="font-bold text-night-muted text-sm uppercase tracking-wider">
+        {t("broadcast.setStats")}
+      </h2>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-night-muted">
+            <th scope="col" className="text-left font-normal">
+              {t("broadcast.set")}
+            </th>
+            <th scope="col" className="text-right font-normal">
+              {t("broadcast.pointsWon")}
+            </th>
+            <th scope="col" className="text-right font-normal">
+              {t("broadcast.breaks")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {sets.map(({ i, s, stats }) => (
+            <tr key={i} className="border-night-muted/30 border-t">
+              <th scope="row" className="py-1.5 text-left font-normal">
+                {t("broadcast.setN", { n: i + 1, a: s.A, b: s.B })}
+              </th>
+              <td className="text-right tabular-nums">
+                {stats.pointsWon.A}–{stats.pointsWon.B}
+              </td>
+              <td className="text-right tabular-nums">
+                {stats.breaks.A}–{stats.breaks.B}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 

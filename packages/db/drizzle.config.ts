@@ -6,4 +6,6 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/schema/index.ts",
   out: "./migrations",
+  // pg-boss owns the `pgboss` schema and migrates it itself (S6 D6).
+  schemaFilter: ["public"],
 });

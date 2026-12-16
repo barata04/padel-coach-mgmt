@@ -32,6 +32,8 @@ export function MatchMenu({
   live,
   names,
   sideA,
+  captureLevel,
+  onCaptureLevel,
   onExport,
   onCorrectSides,
   onEnd,
@@ -44,6 +46,8 @@ export function MatchMenu({
   live: boolean;
   names: Record<PlayerRef, string>;
   sideA: Side | null;
+  captureLevel: "L1" | "L2";
+  onCaptureLevel: (level: "L1" | "L2") => void;
   onExport: () => void;
   onCorrectSides: (sideA: Side) => void;
   onEnd: (reason: MatchEndReason, winner?: Team) => void;
@@ -73,6 +77,11 @@ export function MatchMenu({
           {live && sideA && (
             <DropdownMenuItem onSelect={() => onCorrectSides(sideA === "left" ? "right" : "left")}>
               {t("menu.correctSides")}
+            </DropdownMenuItem>
+          )}
+          {live && (
+            <DropdownMenuItem onSelect={() => onCaptureLevel(captureLevel === "L2" ? "L1" : "L2")}>
+              {t(captureLevel === "L2" ? "l2.switchToL1" : "l2.switchToL2")}
             </DropdownMenuItem>
           )}
           {live && (
@@ -178,6 +187,8 @@ const SHORTCUTS = [
   ["Y", "help.redo"],
   ["1 / 2", "help.choose"],
   ["Enter", "help.changeEnds"],
+  ["W / F / U / A / D", "help.l2Outcome"],
+  ["J / K", "help.l2Player"],
   ["Esc", "help.menu"],
   ["?", "help.help"],
 ] as const;

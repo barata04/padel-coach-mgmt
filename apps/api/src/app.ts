@@ -5,6 +5,7 @@ import { type Db, ping } from "@padel-coach-mgmt/db";
 import { routePath } from "hono/route";
 import { AUTH_BASE_PATH, type Auth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import type { Jobs } from "./jobs/summaries.ts";
 import type { LiveHub } from "./live/hub.ts";
 import { DEFAULT_STREAM_SETTINGS, type StreamSettings } from "./live/stream.ts";
 import { log } from "./log.ts";
@@ -21,6 +22,8 @@ export interface AppDeps {
   readonly magicLinks?: boolean;
   /** This instance's LISTEN hub (S5); live routes are off without one. */
   readonly live?: LiveHub;
+  /** Background jobs (ADR-021, S6); without them no summaries are computed. */
+  readonly jobs?: Jobs;
   /** Overrides for tests (page size, heartbeat, end delay). */
   readonly streamSettings?: StreamSettings;
 }

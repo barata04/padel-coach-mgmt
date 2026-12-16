@@ -1,0 +1,25 @@
+{
+  "name": "@padel-coach-mgmt/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@padel-coach-mgmt/scoring-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@padel-coach-mgmt/tsconfig": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "4.11.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -13,6 +13,8 @@ export const MatchExportV1 = z
     match: MatchRecord,
     players: z.array(Player).max(4),
     events: z.array(StoredEvent).max(20_000),
+    /** The set and match summaries (S6): derived from the events, so import ignores them. */
+    summaries: z.unknown().optional(),
   })
   .superRefine((file, ctx) => {
     const playerIds = new Set(file.players.map((p) => p.id));

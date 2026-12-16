@@ -382,6 +382,7 @@ run("sync API against Postgres", () => {
       "/api/matches/{id}/lease",
       "/api/matches/{id}/lease/takeover",
       "/api/matches/{id}/share",
+      "/api/matches/{id}/summaries",
       "/api/players",
       "/api/players/{id}",
     ]);

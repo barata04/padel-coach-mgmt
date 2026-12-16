@@ -4,6 +4,7 @@ import { initialServeOrder, replayStored } from "@/domain/match";
 import { AppDB } from "./db";
 import {
   addPlayer,
+  annotatePoint,
   chooseServer,
   createMatch,
   deleteMatch,
@@ -12,6 +13,7 @@ import {
   exportMatch,
   importMatch,
   scorePoint,
+  setCaptureLevel,
   startMatch,
   undo,
   updateMatch,
@@ -129,6 +131,35 @@ describe("matches", () => {
   });
 });
 
+describe("L2 capture (S6)", () => {
+  it("tags a point, lets the latest tag win, and undoes the tag before the point", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    const { event } = await scorePoint(db, m.id, "A");
+    await annotatePoint(db, m.id, event.id, "winner", "A2");
+    await annotatePoint(db, m.id, event.id, "ace");
+    let s = await stateOf(m.id);
+    expect(s.points[0]?.detail).toMatchObject({ outcome: "ace", byPlayer: "A1" });
+    expect((await undo(db, m.id))?.type).toBe("PointAnnotated");
+    s = await stateOf(m.id);
+    expect(s.points[0]?.detail).toMatchObject({ outcome: "winner", byPlayer: "A2" });
+    await expect(annotatePoint(db, m.id, event.id, "double_fault")).rejects.toBeInstanceOf(
+      EngineRejected,
+    );
+  });
+
+  it("changes the capture level at any time, as a new version of the match", async () => {
+    const m = await newMatch();
+    await startMatch(db, m.id, { firstServer: "A1", startSideA: "left" });
+    await setCaptureLevel(db, m.id, "L2");
+    const after = await db.matches.get(m.id);
+    expect(after?.captureLevel).toBe("L2");
+    expect(after?.updatedAt).not.toBe(m.updatedAt);
+    await setCaptureLevel(db, m.id, "L2"); // no change, no new version
+    expect((await db.matches.get(m.id))?.updatedAt).toBe(after?.updatedAt);
+  });
+});
+
 describe("export / import", () => {
   async function playedMatch() {
     const m = await newMatch();
@@ -142,6 +173,7 @@ describe("export / import", () => {
   it("re-imports into an empty database with the same ids", async () => {
     const m = await playedMatch();
     const file = JSON.parse(JSON.stringify(await exportMatch(db, m.id)));
+    expect(file.summaries.match).toMatchObject({ scope: "match", points: 1 });
     const other = new AppDB(`test-${n}-other`);
     try {
       expect(await importMatch(other, file)).toEqual({ ok: true, matchId: m.id, asCopy: false });

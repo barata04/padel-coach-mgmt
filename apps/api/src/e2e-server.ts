@@ -4,6 +4,7 @@
 // tests don't share one passkey's signature counter. The real passkey flow has its own test,
 // which starts from POST /api/e2e/reset-owner (no passkeys, a fresh setup token). Magic links
 // are on, with a mailer that keeps the last link for GET /api/e2e/last-magic-link.
+
 import { serve } from "@hono/node-server";
 import { createDatabase, findUserByEmail, migrateDatabase } from "@padel-coach-mgmt/db";
 import { testUtils } from "better-auth/plugins";
@@ -12,7 +13,9 @@ import pg from "pg";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import { createJobs, migrateJobs } from "./jobs/summaries.ts";
 import { createLiveHub } from "./live/hub.ts";
+import { log } from "./log.ts";
 import type { Mail } from "./mailer.ts";
 import { issueSetupTokenIfNeeded } from "./setup-token.ts";
 
@@ -33,7 +36,10 @@ if (!second) {
 }
 
 const database = createDatabase(url.toString());
-if (!second) await migrateDatabase(database.db);
+if (!second) {
+  await migrateDatabase(database.db);
+  await migrateJobs(url.toString());
+}
 
 const env: Env = {
   PORT: port,
@@ -55,6 +61,8 @@ const auth = createAuth(database.db, env, {
 if (!second) await issueSetupTokenIfNeeded(database.db, env);
 const live = createLiveHub(url.toString(), { maxStreams: 2000, maxPerClient: 1000 });
 await live.start();
+const jobs = createJobs(url.toString(), database.db, log, { pollingIntervalSeconds: 0.5 });
+await jobs.start();
 
 interface Helpers {
   createUser(o: { email: string; name: string }): { id: string };
@@ -87,7 +95,7 @@ root.get("/api/e2e/last-magic-link", (ctx) => {
   const last = sent.at(-1);
   return ctx.json({ count: sent.length, url: last?.text.match(/https?:\/\/\S+/)?.[0] ?? null });
 });
-root.route("/", createApp({ db: database.db, auth, env, magicLinks: true, live }));
+root.route("/", createApp({ db: database.db, auth, env, magicLinks: true, live, jobs }));
 
 serve({ fetch: root.fetch, port }, () => {
   console.log(JSON.stringify({ level: "info", msg: "e2e api listening", port }));

@@ -1,19 +1,35 @@
 // The live scoring screen (S2 §2). The score is replayed from the event log on every change.
-import type { MatchEndReason, PlayerRef, Side, Team } from "@padel-coach-mgmt/scoring-engine";
+import type {
+  MatchEndReason,
+  PlayerRef,
+  PointOutcomeKind,
+  Side,
+  Team,
+} from "@padel-coach-mgmt/scoring-engine";
 import { createFileRoute, Link, Navigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  isServeOutcome,
+  L2Strip,
+  OUTCOME_KEYS,
+  outcomesFor,
+  pairForOutcome,
+  type TagTarget,
+} from "@/components/scoring/L2Strip";
 import { type DialogName, MatchMenu } from "@/components/scoring/MatchMenu";
 import { PointButtons } from "@/components/scoring/PointButtons";
 import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
 import { Scoreboard } from "@/components/scoring/Scoreboard";
+import { SetSummaryCard } from "@/components/scoring/SetSummaryCard";
 import { UndoBar } from "@/components/scoring/UndoBar";
 import { ScoredElsewhere } from "@/components/sync/ScoredElsewhere";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
 import {
+  annotatePoint,
   chooseServer,
   correctSides,
   EngineRejected,
@@ -21,9 +37,11 @@ import {
   exportMatch,
   MatchReadOnly,
   scorePoint,
+  setCaptureLevel,
   undo,
 } from "@/db/repo";
 import { latestUndoable, other, pairOf, teamOf } from "@/domain/match";
+import { reportOf } from "@/domain/report";
 import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { useMatch } from "@/hooks/useMatch";
 import { useShortcuts } from "@/hooks/useShortcuts";
@@ -57,6 +75,11 @@ function ScoreMatch() {
   const ui = useScoringUi();
   const settings = useSettings();
   const [receiver, setReceiver] = useState<PlayerRef | null>(null);
+  /** The point the L2 strip tags (S6 D4); the next point closes it. */
+  const [tag, setTag] = useState<TagTarget | null>(null);
+  /** The set whose summary card is showing (S6 D5). */
+  const [setCard, setSetCard] = useState<number | null>(null);
+  const closeCard = useCallback(() => setSetCard(null), []);
   const [flash, setFlash] = useState<{ team: Team; key: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogName>(null);
@@ -94,19 +117,58 @@ function ScoreMatch() {
   const canUndo = !readOnly && !!state && !!latestUndoable(state);
   const anyDialogOpen = menuOpen || dialog !== null;
 
+  const captureLevel = view?.match.captureLevel ?? "L1";
+  const cardSummary = useMemo(
+    () =>
+      view && setCard !== null ? (reportOf(view.match, view.events).sets[setCard] ?? null) : null,
+    [view, setCard],
+  );
+
   async function onPoint(team: Team) {
     if (pointsBlocked || !ui.acceptPointTap(Date.now())) return;
     const detail = decisive && receiver ? { receiver } : undefined;
+    const server = state?.server ?? null;
     setReceiver(null);
+    setTag(null); // the next point skips the strip (S6 D4)
+    setSetCard(null);
     ui.clearRedo();
-    await ignoreRejected(scorePoint(db, matchId, team, detail));
+    const appended = await scorePoint(db, matchId, team, detail).catch((e: unknown) => {
+      if (e instanceof EngineRejected || e instanceof MatchReadOnly) return null;
+      throw e;
+    });
+    if (appended) {
+      const setWon = appended.milestones.find((m) => m.type === "SetWon");
+      if (setWon?.type === "SetWon") setSetCard(setWon.setIndex);
+      if (captureLevel === "L2" && server) {
+        setTag({ eventId: appended.event.id, winner: team, server });
+      }
+    }
     setFlash((f) => ({ team, key: (f?.key ?? 0) + 1 }));
     if (settings.sound) playClick();
     if (settings.vibration) vibrate();
   }
 
+  function onOutcome(outcome: PointOutcomeKind) {
+    if (!tag || !outcomesFor(tag).includes(outcome)) return;
+    if (isServeOutcome(outcome)) {
+      setTag(null);
+      void ignoreRejected(annotatePoint(db, matchId, tag.eventId, outcome));
+    } else setTag({ ...tag, outcome });
+  }
+
+  function onTagPlayer(player: PlayerRef) {
+    if (!tag?.outcome) return;
+    setTag(null);
+    void ignoreRejected(annotatePoint(db, matchId, tag.eventId, tag.outcome, player));
+  }
+
+  const tagPlayerAt = (i: 0 | 1) => {
+    if (tag?.outcome) onTagPlayer(pairOf(pairForOutcome(tag, tag.outcome))[i]);
+  };
+
   async function onUndo() {
     if (!canUndo) return;
+    setTag(null);
     const undone = await undo(db, matchId).catch((e: unknown) => {
       if (e instanceof MatchReadOnly) return undefined;
       throw e;
@@ -153,6 +215,16 @@ function ScoreMatch() {
       Digit2: () => onChoose(1),
       Numpad2: () => onChoose(1),
       "?": () => setDialog("help"),
+      // L2 (S6 D11): only while the strip is open.
+      ...(tag
+        ? {
+            ...Object.fromEntries(
+              Object.entries(OUTCOME_KEYS).map(([key, o]) => [key, () => onOutcome(o)]),
+            ),
+            KeyJ: () => tagPlayerAt(0),
+            KeyK: () => tagPlayerAt(1),
+          }
+        : {}),
     },
     !!view && !anyDialogOpen,
   );
@@ -178,14 +250,24 @@ function ScoreMatch() {
       data-events={view.events.length}
     >
       <h1 className="sr-only">{t("score.title", { a: pair("A"), b: pair("B") })}</h1>
-      <div className="dark text-night-text">
+      <div className="dark relative text-night-text">
         <Scoreboard
           state={state}
           names={names}
           place={[view.match.venue, view.match.court].filter(Boolean).join(" · ")}
         />
+        {cardSummary && <SetSummaryCard summary={cardSummary} names={names} onClose={closeCard} />}
       </div>
       <div className="flex min-h-0 flex-1 flex-col rounded-t-3xl bg-background pt-1 dark:bg-card">
+        {tag && live && !readOnly && (
+          <L2Strip
+            target={tag}
+            names={names}
+            onOutcome={onOutcome}
+            onPlayer={onTagPlayer}
+            onClose={() => setTag(null)}
+          />
+        )}
         {decisive && receivingTeam && (
           <ReceiverPicker
             team={receivingTeam}
@@ -259,6 +341,11 @@ function ScoreMatch() {
               live={live}
               names={names}
               sideA={state.sides?.A ?? null}
+              captureLevel={captureLevel}
+              onCaptureLevel={(level) => {
+                if (level === "L1") setTag(null);
+                void setCaptureLevel(db, matchId, level);
+              }}
               onExport={() => void onExport()}
               onCorrectSides={(side: Side) => void ignoreRejected(correctSides(db, matchId, side))}
               onEnd={(reason: MatchEndReason, winner?: Team) =>

@@ -50,9 +50,10 @@ export function replayStored(m: MatchRecord, events: readonly StoredEvent[]): Re
   return r;
 }
 
-/** Event types the UI's undo can cancel (S1 §4.7). */
+/** Event types the UI's undo can cancel (S1 §4.7); a tag is undone before its point (S6). */
 export const UNDOABLE_TYPES: ReadonlySet<MatchEvent["type"]> = new Set([
   "PointPlayed",
+  "PointAnnotated",
   "ServerChosen",
   "ServeOrderChanged",
   "SidesCorrected",

@@ -161,6 +161,10 @@ body {
 .light .badge {
   color: #3b5200;
 }
+.stats {
+  text-transform: none;
+  letter-spacing: 0;
+}
 .conn {
   display: flex;
   align-items: center;

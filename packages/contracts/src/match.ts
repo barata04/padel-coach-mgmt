@@ -33,8 +33,16 @@ export const MatchFormat = z
     path: ["tieBreakAt"],
   });
 
+export const PointOutcomeKind = z.enum([
+  "winner",
+  "unforced_error",
+  "forced_error",
+  "double_fault",
+  "ace",
+]);
+
 export const PointDetail = z.object({
-  outcome: z.enum(["winner", "unforced_error", "forced_error", "double_fault", "ace"]).optional(),
+  outcome: PointOutcomeKind.optional(),
   byPlayer: PlayerRef.optional(),
   shotType: z.string().max(64).optional(),
   zone: z.string().max(64).optional(),
@@ -58,6 +66,13 @@ export const MatchEvent = z.discriminatedUnion("type", [
     detail: PointDetail.optional(),
   }),
   z.object({ type: z.literal("PointVoided"), id: Id, targetEventId: Id }),
+  z.object({
+    type: z.literal("PointAnnotated"),
+    id: Id,
+    targetEventId: Id,
+    outcome: PointOutcomeKind,
+    byPlayer: PlayerRef.optional(),
+  }),
   z.object({ type: z.literal("ServerChosen"), id: Id, player: PlayerRef }),
   z.object({ type: z.literal("ServeOrderChanged"), id: Id, serveOrder: ServeOrder }),
   z.object({ type: z.literal("SidesCorrected"), id: Id, sides: Sides }),
@@ -124,6 +139,9 @@ export const PairPlayers = z.tuple([Id, Id]);
  * A match as stored on the device. Its status and score are never stored: they are derived
  * from its events (ADR-001). A match with no events is scheduled and may still be edited.
  */
+export const CaptureLevel = z.enum(["L1", "L2"]);
+export type CaptureLevel = z.infer<typeof CaptureLevel>;
+
 export const MatchFields = z.object({
   id: Id,
   format: MatchFormat,
@@ -133,6 +151,8 @@ export const MatchFields = z.object({
   venue: z.string().trim().max(80).optional(),
   court: z.string().trim().max(40).optional(),
   scheduledAt: IsoDateTime.optional(),
+  /** L1 or L2 capture (S6 D2); absent means L1. Changeable during the match. */
+  captureLevel: CaptureLevel.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

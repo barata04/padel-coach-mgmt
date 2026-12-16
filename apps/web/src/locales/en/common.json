@@ -297,7 +297,13 @@
     "setupBody": "Enter the one-time setup token from the server log. It's valid for one hour and creates the owner's first passkey.",
     "tokenLabel": "Setup token",
     "setupButton": "Create passkey",
-    "setupFailed": "That token isn't valid, or has expired. Restart the server for a new one."
+    "setupFailed": "That token isn't valid, or has expired. Restart the server for a new one.",
+    "emailTitle": "No passkey at hand?",
+    "emailBody": "We'll email a sign-in link to the account's address. It works once, within 10 minutes.",
+    "emailLabel": "Email",
+    "emailButton": "Email me a link",
+    "emailSent": "If that's the account's address, a link is on its way. Check your email.",
+    "emailFailed": "The link couldn't be requested. Check your connection and try again."
   },
   "upload": {
     "title_one": "Upload {{count}} match from this device?",
@@ -409,7 +415,8 @@
     "devicePasskey": "Passkey on one device",
     "added": "Added {{date}}",
     "addPasskeyFailed": "The passkey wasn't added. Try again.",
-    "signedOutHint": "Everything works on this device. Sign in to sync."
+    "signedOutHint": "Everything works on this device. Sign in to sync.",
+    "suggestPasskey": "You signed in with an email link. Add a passkey on this device to sign in faster next time."
   },
   "detail": {
     "sections": "Match sections",

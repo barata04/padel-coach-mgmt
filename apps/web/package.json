@@ -17,6 +17,7 @@
     "@better-auth/passkey": "1.7.30",
     "@fontsource-variable/inter": "5.3.2",
     "@fontsource-variable/space-grotesk": "5.3.1",
+    "@grafana/faro-web-sdk": "2.16.1",
     "@hookform/resolvers": "7.0.13",
     "@padel-coach-mgmt/contracts": "workspace:*",
     "@padel-coach-mgmt/scoring-engine": "workspace:*",

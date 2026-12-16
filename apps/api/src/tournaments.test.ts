@@ -106,10 +106,15 @@ run("tournaments (S8a)", () => {
     });
     const bad = tournament({ draw: { format: "single_elim", entries: [] } });
     expect((await api.request("PUT", "/api/tournaments/t1", bad)).status).toBe(400);
-    const pulled = await api.request("GET", "/api/tournaments");
-    expect(pulled.body.items).toEqual([
-      expect.objectContaining({ id: "t1", name: "Club cup", venue: null, startsOn: null }),
-    ]);
+    // Pulls show a row once every older transaction has ended (S3b); other test files run in
+    // parallel, so poll like a client's next pass would.
+    await expect
+      .poll(async () => (await api.request("GET", "/api/tournaments")).body.items, {
+        timeout: 5000,
+      })
+      .toEqual([
+        expect.objectContaining({ id: "t1", name: "Club cup", venue: null, startsOn: null }),
+      ]);
 
     // Not shared yet.
     expect((await api.request("GET", "/api/tournaments/t1/share")).body).toEqual({ shareId: null });
@@ -170,11 +175,15 @@ run("tournaments (S8a)", () => {
     });
 
     // A pulled match carries its fixture.
-    const matches = await api.request("GET", "/api/matches");
-    expect(matches.body.items.find((x: { id: string }) => x.id === "tm1")).toMatchObject({
-      tournamentId: "t1",
-      fixtureId: "ko-r1-1",
-    });
+    await expect
+      .poll(
+        async () =>
+          (await api.request("GET", "/api/matches")).body.items.find(
+            (x: { id: string }) => x.id === "tm1",
+          ),
+        { timeout: 5000 },
+      )
+      .toMatchObject({ tournamentId: "t1", fixtureId: "ko-r1-1" });
 
     // Turning sharing off ends the stream and the page.
     await api.request("PUT", "/api/tournaments/t1", tournament({ name: "Renamed", updatedAt: T1 }));

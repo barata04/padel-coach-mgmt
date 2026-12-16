@@ -81,8 +81,14 @@ run("tournaments against Postgres", () => {
     expect(
       await saveTournament(t.db, other.ownerId, { ...tour, updatedAt: "2026-12-17T00:00:00Z" }),
     ).toBe("forbidden");
+    // Rows show once every older transaction has ended; other test files' databases run in
+    // parallel, so poll like a client's next pass would (as in pull.test.ts).
+    await expect
+      .poll(async () => (await tournamentsChangedSince(t.db, ownerId, null)).items.length, {
+        timeout: 5000,
+      })
+      .toBe(1);
     const page = await tournamentsChangedSince(t.db, ownerId, null);
-    expect(page.items).toHaveLength(1);
     expect(page.items[0]).toMatchObject({
       name: "New",
       courts: ["1"],

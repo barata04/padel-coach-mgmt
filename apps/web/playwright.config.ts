@@ -9,7 +9,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL, trace: "retain-on-failure" },
+  // Reduced motion: the point flash honours it, so taps don't wait for the button to settle.
+  use: { baseURL, trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
   projects: [
     {
       name: "tablet-landscape",

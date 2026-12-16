@@ -13,6 +13,7 @@ export function UndoBar({
   onUndo,
   onRedo,
   start,
+  middle,
   end,
 }: {
   canUndo: boolean;
@@ -20,20 +21,28 @@ export function UndoBar({
   onUndo: () => void;
   onRedo: () => void;
   start: ReactNode;
+  /** The sync status; the Redo bar takes its place while it shows. */
+  middle?: ReactNode;
   end: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2 border-t bg-card px-2 py-2 [@media(max-height:500px)]:py-1">
+    <div className="flex items-center gap-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:pb-2">
       {start}
-      <Button size="touch" variant="outline" disabled={!canUndo} onClick={onUndo}>
+      <Button
+        size="touch"
+        variant="outline"
+        className="flex-1 border-border bg-card sm:max-w-56"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
         <UndoIcon />
         {t("score.undo")}
       </Button>
-      <div role="status" className="flex flex-1 items-center justify-end gap-3">
+      <div role="status" className="flex flex-1 items-center justify-end gap-2">
         {redoVisible && (
           <>
-            <span>{t("score.pointUndone")}</span>
+            <span className="text-sm leading-tight">{t("score.pointUndone")}</span>
             <Button size="touch" onClick={onRedo}>
               <RedoIcon />
               {t("score.redo")}
@@ -41,6 +50,7 @@ export function UndoBar({
           </>
         )}
       </div>
+      {!redoVisible && middle}
       {end}
     </div>
   );

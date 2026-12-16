@@ -13,7 +13,7 @@ test("score a full match offline; the log survives a reload", async ({ page, con
 
   await context.setOffline(true);
   await page.reload();
-  await createMatch(page, "Short sets to 4");
+  await createMatch(page, "Short sets");
   await startMatch(page);
   await play(page, "AAAA BBBB AAAA");
   await page.reload();

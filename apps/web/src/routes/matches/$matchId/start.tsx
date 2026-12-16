@@ -11,6 +11,7 @@ import { db } from "@/db/db";
 import { startMatch } from "@/db/repo";
 import { PLAYER_REFS } from "@/domain/match";
 import { useMatch } from "@/hooks/useMatch";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/matches/$matchId/start")({
   component: StartMatch,
@@ -33,7 +34,7 @@ function StartMatch() {
     // Created on another device, which holds the lease (ADR-024): start it there, or take over.
     return (
       <div className="flex min-h-dvh flex-col">
-        <AppHeader title={t("start.title")} back="/" />
+        <AppHeader title={t("start.title")} back="/matches" />
         <ScoredElsewhere matchId={matchId} leaseLost={view.leaseLost} rejected={view.rejected} />
       </div>
     );
@@ -49,7 +50,7 @@ function StartMatch() {
 
   return (
     <>
-      <AppHeader title={t("start.title")} back="/" />
+      <AppHeader title={t("start.title")} back="/matches" />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
         <Card>
           <CardTitle id="first-server">{t("start.whoServes")}</CardTitle>
@@ -58,9 +59,15 @@ function StartMatch() {
               <Button
                 key={p}
                 size="touch"
-                variant={firstServer === p ? "default" : "outline"}
+                variant="outline"
                 aria-pressed={firstServer === p}
                 onClick={() => setFirstServer(p)}
+                className={cn(
+                  "border-2",
+                  p.startsWith("A")
+                    ? "border-pair-a aria-pressed:bg-pair-a aria-pressed:text-white"
+                    : "border-pair-b aria-pressed:bg-pair-b aria-pressed:text-on-lime",
+                )}
               >
                 {names[p]}
               </Button>
@@ -83,7 +90,7 @@ function StartMatch() {
             ))}
           </fieldset>
         </Card>
-        <Button size="touch" disabled={!firstServer} onClick={() => void onStart()}>
+        <Button size="touch" variant="lime" disabled={!firstServer} onClick={() => void onStart()}>
           {t("start.start")}
         </Button>
         {!firstServer && <p className="text-muted-foreground">{t("start.chooseServerFirst")}</p>}

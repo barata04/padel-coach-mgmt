@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import { db, type LocalEvent } from "@/db/db";
 import { type MatchStatus, replayStored, statusOf } from "@/domain/match";
+import type { MatchFacts } from "@/domain/stats";
 
 export interface MatchListItem {
   readonly match: MatchRecord;
@@ -14,7 +15,16 @@ export interface MatchListItem {
   readonly elsewhere: boolean;
   /** Some of its events were refused by the server and wait for review (S3 D5). */
   readonly needsReview: boolean;
+  /** When it is planned or was played: the schedule, else the first event, else creation. */
+  readonly when: string;
+  /** Minutes from the first to the last event, once finished. */
+  readonly minutes: number | null;
+  /** What the counts and player stats need (S3c D2, D4). */
+  readonly facts: MatchFacts;
 }
+
+const minutesBetween = (from: string, to: string) =>
+  Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
 
 export function useMatchList(): MatchListItem[] | undefined {
   const data = useLiveQuery(async () => {
@@ -38,13 +48,28 @@ export function useMatchList(): MatchListItem[] | undefined {
     return data.matches.map((match) => {
       const events = (byMatch.get(match.id) ?? []).sort((a, b) => a.seq - b.seq);
       const { state } = replayStored(match, events);
+      const status = statusOf(events, state);
+      const first = events[0]?.createdAt;
+      const last = events.at(-1)?.createdAt;
+      const when = match.scheduledAt ?? first ?? match.createdAt;
       return {
         match,
-        status: statusOf(events, state),
+        status,
         state,
         pairNames: { A: pair(match.pairA), B: pair(match.pairB) },
         elsewhere: !!match.leaseLost,
         needsReview: events.some((e) => e.sync === "rejected"),
+        when,
+        minutes: status === "finished" && first && last ? minutesBetween(first, last) : null,
+        facts: {
+          id: match.id,
+          when,
+          status,
+          winner: state.winner,
+          pairA: match.pairA,
+          pairB: match.pairB,
+          points: state.pointCount,
+        },
       };
     });
   }, [data]);

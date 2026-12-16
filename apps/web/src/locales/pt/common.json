@@ -15,19 +15,17 @@
     "description": "Guardadas neste dispositivo.",
     "language": "Idioma",
     "theme": "Tema",
-    "themeLight": "Claro (alto contraste)",
-    "themeDark": "Escuro",
     "sound": "Som de clique em cada ponto",
-    "vibration": "Vibrar em cada ponto (se suportado)"
+    "vibration": "Vibrar em cada ponto (se suportado)",
+    "themes": {
+      "light": "Claro",
+      "dark": "Escuro",
+      "auto": "Automático"
+    }
   },
   "home": {
     "newMatch": "Novo jogo",
     "empty": "Ainda não há jogos. Crie um para começar.",
-    "section": {
-      "live": "A decorrer",
-      "scheduled": "Agendados",
-      "finished": "Terminados"
-    },
     "start": "Começar",
     "edit": "Editar",
     "continue": "Continuar a marcar",
@@ -37,21 +35,82 @@
     "deleteBody": "O jogo e todos os pontos são removidos deste dispositivo. Exporte-o primeiro se quiser uma cópia.",
     "view": "Ver jogo",
     "elsewhere": "Marcado noutro dispositivo",
-    "needsReview": "Requer revisão"
+    "needsReview": "Requer revisão",
+    "title": "Painel",
+    "vsMonth": "vs {{month}}",
+    "count": {
+      "matches": "Jogos",
+      "points": "Pontos registados",
+      "players": "Jogadores"
+    },
+    "today": "Hoje",
+    "results": "Resultados recentes",
+    "allMatches": "Todos os jogos",
+    "same": "Igual",
+    "more": "mais do que no mês passado",
+    "fewer": "menos do que no mês passado",
+    "welcome": "Bem-vindo",
+    "liveSet": "Ao vivo · Set {{set}}"
   },
   "import": {
     "action": "Importar jogo",
     "invalidFile": "Este ficheiro não é uma exportação de jogo válida.",
     "badLog": "Os pontos deste jogo não batem certo, por isso não foi importado.",
     "imported": "Jogo importado.",
-    "importedAsCopy": "Este jogo já existe aqui, por isso foi importado como cópia."
+    "importedAsCopy": "Este jogo já existe aqui, por isso foi importado como cópia.",
+    "short": "Importar"
   },
   "players": {
     "title": "Jogadores",
     "name": "Nome",
     "add": "Adicionar jogador",
     "empty": "Ainda não há jogadores.",
-    "guest": "Convidado"
+    "guest": "Convidado",
+    "addTitle": "Adicionar jogador",
+    "editTitle": "Editar jogador",
+    "profileHint": "Só o nome é obrigatório. O resto ajuda a escolher os pares.",
+    "nameRequired": "Escreva um nome.",
+    "fullName": "Nome completo",
+    "level": "Nível",
+    "notSet": "Não definido",
+    "side": "Lado preferido",
+    "sides": {
+      "drive": "Direita (drive)",
+      "reves": "Esquerda (revés)",
+      "both": "Qualquer lado"
+    },
+    "hand": "Mão dominante",
+    "hands": {
+      "right": "Direita",
+      "left": "Esquerda"
+    },
+    "club": "Clube",
+    "isGuest": "Convidado (não é jogador habitual)",
+    "save": "Guardar jogador",
+    "levelValue": "Nível {{level}}",
+    "sideShort": {
+      "drive": "Lado direito",
+      "reves": "Lado esquerdo",
+      "both": "Qualquer lado"
+    },
+    "matches_one": "{{count}} jogo",
+    "matches_other": "{{count}} jogos",
+    "search": "Procurar jogadores",
+    "filters": {
+      "all": "Todos",
+      "members": "Membros",
+      "guests": "Convidados"
+    },
+    "sort": "Ordenar",
+    "sorts": {
+      "winRate": "% vitórias",
+      "matches": "Jogos",
+      "name": "Nome"
+    },
+    "form": "Últimos resultados: {{results}}",
+    "won": "vitória",
+    "lost": "derrota",
+    "sortBy": "Ordenar: {{sort}}"
   },
   "presets": {
     "FIP_PRO_2026": "FIP Pro 2026 (Star Point)",
@@ -110,7 +169,14 @@
     "context": "Tipo",
     "scheduledAt": "Data e hora",
     "venue": "Local",
-    "court": "Campo"
+    "court": "Campo",
+    "customise": "Personalizar",
+    "pairA": "Par A",
+    "pairB": "Par B",
+    "optional": "opcional",
+    "missingPlayers_one": "Escolha mais {{count}} jogador para continuar",
+    "missingPlayers_other": "Escolha mais {{count}} jogadores para continuar",
+    "choose": "Escolher…"
   },
   "match": {
     "notFound": "Jogo não encontrado."
@@ -144,7 +210,9 @@
     "undo": "Desfazer",
     "redo": "Refazer",
     "pointUndone": "Ponto desfeito",
-    "finished": "Jogo terminado"
+    "finished": "Jogo terminado",
+    "setN": "Set {{n}}",
+    "details": "Detalhes do jogo"
   },
   "prompt": {
     "changeEnds": "Mudar de campo",
@@ -207,7 +275,13 @@
     "signIn": "Entrar para sincronizar",
     "signInPending_one": "Entrar para sincronizar {{count}} alteração",
     "signInPending_other": "Entrar para sincronizar {{count}} alterações",
-    "signInShort": "Entrar"
+    "signInShort": "Entrar",
+    "short": {
+      "synced": "Sincronizado",
+      "pending": "{{count}} por enviar",
+      "offline": "Offline · {{count}}",
+      "rejected": "{{count}} recusadas"
+    }
   },
   "auth": {
     "account": "Conta",
@@ -277,5 +351,118 @@
       "INVALID_EVENT": "alteração inválida",
       "PRECEDING_EVENT_REJECTED": "uma alteração anterior foi recusada"
     }
+  },
+  "tabs": {
+    "label": "Principal",
+    "home": "Início",
+    "matches": "Jogos",
+    "players": "Jogadores",
+    "profile": "Perfil"
+  },
+  "live": {
+    "label": "Ao vivo",
+    "score": "Marcar",
+    "view": "Ver",
+    "barLabel": "Ao vivo: {{a}} {{score}} {{b}}. Abrir o marcador"
+  },
+  "matches": {
+    "title": "Jogos",
+    "ft": "FIM",
+    "live": "AO VIVO",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "open": {
+      "scheduled": "Abrir {{a}} vs {{b}}",
+      "live": "Marcar {{a}} vs {{b}}",
+      "finished": "Abrir resultado: {{a}} vs {{b}}",
+      "watch": "Ver {{a}} vs {{b}}"
+    },
+    "search": "Procurar por jogador",
+    "filter": "Mostrar",
+    "filters": {
+      "all": "Todos",
+      "live": "Ao vivo",
+      "upcoming": "Próximos",
+      "results": "Resultados"
+    },
+    "days": "Dia",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "tomorrow": "Amanhã",
+    "none": "Nenhum jogo corresponde a estes filtros."
+  },
+  "profile": {
+    "account": "Conta",
+    "signedOut": "Sem sessão iniciada",
+    "signedInAs": "Dono · {{email}}",
+    "counts": {
+      "matches": "Jogos",
+      "players": "Jogadores",
+      "points": "Pontos registados"
+    },
+    "preferences": "Preferências",
+    "data": "Dados e sincronização",
+    "sync": "Sincronização",
+    "passkeys": "Chaves de acesso",
+    "addPasskey": "Adicionar chave",
+    "syncedPasskey": "Chave sincronizada",
+    "devicePasskey": "Chave num só dispositivo",
+    "added": "Adicionada a {{date}}",
+    "addPasskeyFailed": "A chave não foi adicionada. Tente de novo.",
+    "signedOutHint": "Tudo funciona neste dispositivo. Inicie sessão para sincronizar."
+  },
+  "detail": {
+    "sections": "Secções do jogo",
+    "tabs": {
+      "summary": "Resumo",
+      "points": "Pontos"
+    },
+    "finalFor": "Final · {{duration}}",
+    "final": "Final",
+    "scheduled": "Agendado",
+    "sets": "Sets",
+    "hoursMinutes": "{{h}}h {{m}}m",
+    "onlyMinutes": "{{m}}m",
+    "desc": {
+      "notStarted": "Ainda não começou.",
+      "leads": "A decorrer: {{pair}} à frente em sets.",
+      "level": "A decorrer, empatado em sets.",
+      "endedWinner": "{{pair}} ganharam por {{reason}}.",
+      "endedNoWinner": "Terminou mais cedo: {{reason}}, sem vencedor.",
+      "straightSets": "{{pair}} ganharam sem perder sets.",
+      "decidingSet": "{{pair}} ganharam no set decisivo.",
+      "superTieBreak": "{{pair}} ganharam no super tiebreak.",
+      "comeback": "{{pair}} recuperaram de um set de desvantagem para ganhar."
+    },
+    "breaks": "Quebras de serviço: {{a}}–{{b}}",
+    "goldenPoints": "Pontos de ouro ganhos: {{a}}–{{b}}",
+    "starPoints": "Star Points ganhos: {{a}}–{{b}}",
+    "pointsPlayed": "Pontos jogados",
+    "noPoints": "Ainda não se jogaram pontos.",
+    "setN": "Set {{n}}",
+    "export": "Exportar JSON",
+    "tag": {
+      "breakPoint": "Break point",
+      "setPoint": "Set point",
+      "matchPoint": "Match point",
+      "goldenPoint": "Ponto de ouro",
+      "starPoint": "Star Point",
+      "tieBreak": "Tiebreak",
+      "matchTieBreak": "Super tiebreak",
+      "changeEnds": "Trocar de campo"
+    }
+  },
+  "presetsShort": {
+    "FIP_PRO_2026": "FIP Pro 2026",
+    "CLUB_STANDARD": "Clube",
+    "MINI_SETS": "Sets curtos",
+    "SINGLE_SET": "Set único",
+    "custom": "Personalizado"
+  },
+  "presetHints": {
+    "FIP_PRO_2026": "Star Point · 3 sets",
+    "CLUB_STANDARD": "Ponto de ouro · super tiebreak",
+    "MINI_SETS": "Sets a 4",
+    "SINGLE_SET": "Um set a 6"
   }
 }

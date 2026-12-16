@@ -22,7 +22,16 @@ function Root() {
   useSync();
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () =>
+      document.documentElement.classList.toggle(
+        "dark",
+        theme === "dark" || (theme === "auto" && system.matches),
+      );
+    apply();
+    if (theme !== "auto") return;
+    system.addEventListener("change", apply);
+    return () => system.removeEventListener("change", apply);
   }, [theme]);
 
   useEffect(() => {

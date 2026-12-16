@@ -17,20 +17,29 @@ export async function setup(page: Page, opts: { clock?: boolean; theme?: "light"
   }, opts.theme ?? "light");
   if (opts.clock !== false) await page.clock.install();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "New match" })).toBeVisible();
+  await expect(newMatchLink(page)).toBeVisible();
 }
 
-/** Creates a scheduled match with four guests through the form. */
-export async function createMatch(page: Page, preset = "Short sets to 4") {
-  await page.getByRole("link", { name: "New match" }).click();
-  await page.getByLabel("Preset").selectOption({ label: preset });
+/** The visible "+ New match" link: the header's on phones and tablets, the sidebar's on laptops. */
+export const newMatchLink = (page: Page) =>
+  page
+    .getByRole("link", { name: /^New match/ })
+    .filter({ visible: true })
+    .first();
+
+/** Creates a scheduled match with four guests through the form; ends on its detail screen. */
+export async function createMatch(page: Page, preset = "Short sets") {
+  // From a screen without the link (a match's detail), go straight to the form.
+  if (await newMatchLink(page).isVisible()) await newMatchLink(page).click();
+  else await page.goto("/matches/new");
+  await page.getByRole("radio", { name: new RegExp(`^${preset}`) }).click();
   for (const name of Object.values(PLAYERS)) {
     await page.getByLabel("Add a guest by name").fill(name);
     await page.getByRole("button", { name: "Add guest" }).click();
     await expect(page.getByLabel("Add a guest by name")).toHaveValue("");
   }
   await page.getByRole("button", { name: "Create match" }).click();
-  await expect(ownMatchCard(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start", exact: true })).toBeVisible();
 }
 
 /**
@@ -43,8 +52,9 @@ export const ownMatchCard = (page: Page) =>
     .filter({ hasNot: page.getByText("Scored on another device") })
     .first();
 
+/** Starts the match whose detail screen is open. */
 export async function startMatch(page: Page, firstServer: string = PLAYERS.A1) {
-  await ownMatchCard(page).getByRole("link", { name: "Start" }).click();
+  await page.getByRole("link", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: firstServer, exact: true }).click();
   await page.getByRole("button", { name: "Start match" }).click();
   await expect(page.getByTestId("point-A")).toBeVisible();
@@ -127,7 +137,8 @@ export async function signInForTest(page: Page) {
   expect(res.ok()).toBe(true);
 }
 
-export const syncStatus = (page: Page) => page.getByTestId("sync-status").first();
+export const syncStatus = (page: Page) =>
+  page.getByTestId("sync-status").filter({ visible: true }).first();
 
 /** The current match's id, from the scoring screen's URL. */
 export function matchIdFromUrl(page: Page): string {

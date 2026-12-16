@@ -50,7 +50,7 @@ function ReviewRejected() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <AppHeader title={t("review.title")} back="/" />
+      <AppHeader title={t("review.title")} back="/matches" />
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
         <p>{t(view.leaseLost ? "review.introMoved" : "review.introRefused")}</p>
         {rejected.length === 0 ? (

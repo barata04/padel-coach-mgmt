@@ -9,25 +9,23 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as PlayersRouteImport } from './routes/players'
+import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as TabsIndexRouteImport } from './routes/_tabs/index'
+import { Route as TabsPlayersRouteImport } from './routes/_tabs/players'
+import { Route as TabsProfileRouteImport } from './routes/_tabs/profile'
 import { Route as MatchesNewRouteImport } from './routes/matches/new'
+import { Route as TabsMatchesIndexRouteImport } from './routes/_tabs/matches/index'
 import { Route as MatchesMatchIdIndexRouteImport } from './routes/matches/$matchId/index'
+import { Route as MatchesMatchIdDetailsRouteImport } from './routes/matches/$matchId/details'
 import { Route as MatchesMatchIdEditRouteImport } from './routes/matches/$matchId/edit'
 import { Route as MatchesMatchIdReviewRouteImport } from './routes/matches/$matchId/review'
 import { Route as MatchesMatchIdStartRouteImport } from './routes/matches/$matchId/start'
 import { Route as MatchesMatchIdSummaryRouteImport } from './routes/matches/$matchId/summary'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlayersRoute = PlayersRouteImport.update({
-  id: '/players',
-  path: '/players',
+const TabsRoute = TabsRouteImport.update({
+  id: '/_tabs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -40,14 +38,39 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TabsIndexRoute = TabsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsPlayersRoute = TabsPlayersRouteImport.update({
+  id: '/players',
+  path: '/players',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsProfileRoute = TabsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => TabsRoute,
+} as any)
 const MatchesNewRoute = MatchesNewRouteImport.update({
   id: '/matches/new',
   path: '/matches/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TabsMatchesIndexRoute = TabsMatchesIndexRouteImport.update({
+  id: '/matches/',
+  path: '/matches/',
+  getParentRoute: () => TabsRoute,
+} as any)
 const MatchesMatchIdIndexRoute = MatchesMatchIdIndexRouteImport.update({
   id: '/matches/$matchId/',
   path: '/matches/$matchId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchesMatchIdDetailsRoute = MatchesMatchIdDetailsRouteImport.update({
+  id: '/matches/$matchId/details',
+  path: '/matches/$matchId/details',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MatchesMatchIdEditRoute = MatchesMatchIdEditRouteImport.update({
@@ -72,87 +95,107 @@ const MatchesMatchIdSummaryRoute = MatchesMatchIdSummaryRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/players': typeof PlayersRoute
+  '/': typeof TabsIndexRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/players': typeof TabsPlayersRoute
+  '/profile': typeof TabsProfileRoute
   '/matches/new': typeof MatchesNewRoute
+  '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
+  '/matches/': typeof TabsMatchesIndexRoute
   '/matches/$matchId/': typeof MatchesMatchIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/players': typeof PlayersRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/players': typeof TabsPlayersRoute
+  '/profile': typeof TabsProfileRoute
   '/matches/new': typeof MatchesNewRoute
+  '/': typeof TabsIndexRoute
+  '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
+  '/matches': typeof TabsMatchesIndexRoute
   '/matches/$matchId': typeof MatchesMatchIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/players': typeof PlayersRoute
+  '/_tabs': typeof TabsRouteWithChildren
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/_tabs/players': typeof TabsPlayersRoute
+  '/_tabs/profile': typeof TabsProfileRoute
   '/matches/new': typeof MatchesNewRoute
+  '/_tabs/': typeof TabsIndexRoute
+  '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
   '/matches/$matchId/start': typeof MatchesMatchIdStartRoute
   '/matches/$matchId/summary': typeof MatchesMatchIdSummaryRoute
+  '/_tabs/matches/': typeof TabsMatchesIndexRoute
   '/matches/$matchId/': typeof MatchesMatchIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/players'
     | '/setup'
     | '/sign-in'
+    | '/players'
+    | '/profile'
     | '/matches/new'
+    | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
+    | '/matches/'
     | '/matches/$matchId/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/players'
     | '/setup'
     | '/sign-in'
+    | '/players'
+    | '/profile'
     | '/matches/new'
+    | '/'
+    | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
+    | '/matches'
     | '/matches/$matchId'
   id:
     | '__root__'
-    | '/'
-    | '/players'
+    | '/_tabs'
     | '/setup'
     | '/sign-in'
+    | '/_tabs/players'
+    | '/_tabs/profile'
     | '/matches/new'
+    | '/_tabs/'
+    | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/review'
     | '/matches/$matchId/start'
     | '/matches/$matchId/summary'
+    | '/_tabs/matches/'
     | '/matches/$matchId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  PlayersRoute: typeof PlayersRoute
+  TabsRoute: typeof TabsRouteWithChildren
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   MatchesNewRoute: typeof MatchesNewRoute
+  MatchesMatchIdDetailsRoute: typeof MatchesMatchIdDetailsRoute
   MatchesMatchIdEditRoute: typeof MatchesMatchIdEditRoute
   MatchesMatchIdReviewRoute: typeof MatchesMatchIdReviewRoute
   MatchesMatchIdStartRoute: typeof MatchesMatchIdStartRoute
@@ -162,18 +205,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_tabs': {
+      id: '/_tabs'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/players': {
-      id: '/players'
-      path: '/players'
-      fullPath: '/players'
-      preLoaderRoute: typeof PlayersRouteImport
+      preLoaderRoute: typeof TabsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -190,6 +226,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_tabs/': {
+      id: '/_tabs/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof TabsIndexRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/players': {
+      id: '/_tabs/players'
+      path: '/players'
+      fullPath: '/players'
+      preLoaderRoute: typeof TabsPlayersRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/profile': {
+      id: '/_tabs/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof TabsProfileRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/matches/new': {
       id: '/matches/new'
       path: '/matches/new'
@@ -197,11 +254,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_tabs/matches/': {
+      id: '/_tabs/matches/'
+      path: '/matches'
+      fullPath: '/matches/'
+      preLoaderRoute: typeof TabsMatchesIndexRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/matches/$matchId/': {
       id: '/matches/$matchId/'
       path: '/matches/$matchId'
       fullPath: '/matches/$matchId/'
       preLoaderRoute: typeof MatchesMatchIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/matches/$matchId/details': {
+      id: '/matches/$matchId/details'
+      path: '/matches/$matchId/details'
+      fullPath: '/matches/$matchId/details'
+      preLoaderRoute: typeof MatchesMatchIdDetailsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matches/$matchId/edit': {
@@ -235,12 +306,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface TabsRouteChildren {
+  TabsPlayersRoute: typeof TabsPlayersRoute
+  TabsProfileRoute: typeof TabsProfileRoute
+  TabsIndexRoute: typeof TabsIndexRoute
+  TabsMatchesIndexRoute: typeof TabsMatchesIndexRoute
+}
+
+const TabsRouteChildren: TabsRouteChildren = {
+  TabsPlayersRoute: TabsPlayersRoute,
+  TabsProfileRoute: TabsProfileRoute,
+  TabsIndexRoute: TabsIndexRoute,
+  TabsMatchesIndexRoute: TabsMatchesIndexRoute,
+}
+
+const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  PlayersRoute: PlayersRoute,
+  TabsRoute: TabsRouteWithChildren,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   MatchesNewRoute: MatchesNewRoute,
+  MatchesMatchIdDetailsRoute: MatchesMatchIdDetailsRoute,
   MatchesMatchIdEditRoute: MatchesMatchIdEditRoute,
   MatchesMatchIdReviewRoute: MatchesMatchIdReviewRoute,
   MatchesMatchIdStartRoute: MatchesMatchIdStartRoute,

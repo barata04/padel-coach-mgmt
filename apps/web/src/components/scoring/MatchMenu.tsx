@@ -53,7 +53,12 @@ export function MatchMenu({
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="iconTouch" aria-label={t("menu.title")}>
+          <Button
+            variant="outline"
+            size="iconTouch"
+            className="border-border bg-card"
+            aria-label={t("menu.title")}
+          >
             <MenuIcon />
           </Button>
         </DropdownMenuTrigger>

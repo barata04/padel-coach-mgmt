@@ -16,22 +16,24 @@ function EditMatch() {
   const view = useMatch(matchId);
   const navigate = useNavigate();
   return (
-    <>
-      <AppHeader title={t("form.editTitle")} back="/" />
-      <div className="mx-auto w-full max-w-3xl p-4">
-        {view === null && <p>{t("match.notFound")}</p>}
-        {view && view.status !== "scheduled" && <p role="status">{t("form.locked")}</p>}
-        {view?.status === "scheduled" && (
-          <MatchForm
-            initial={view.match}
-            submitLabel={t("form.save")}
-            onSubmit={async (input) => {
-              await updateMatch(db, matchId, input);
-              await navigate({ to: "/" });
-            }}
-          />
-        )}
-      </div>
-    </>
+    <div className="flex min-h-dvh flex-col">
+      <AppHeader title={t("form.editTitle")} back="/matches" />
+      {view === null && <p className="p-4">{t("match.notFound")}</p>}
+      {view && view.status !== "scheduled" && (
+        <p role="status" className="p-4">
+          {t("form.locked")}
+        </p>
+      )}
+      {view?.status === "scheduled" && (
+        <MatchForm
+          initial={view.match}
+          submitLabel={t("form.save")}
+          onSubmit={async (input) => {
+            await updateMatch(db, matchId, input);
+            await navigate({ to: "/matches/$matchId/details", params: { matchId }, replace: true });
+          }}
+        />
+      )}
+    </div>
   );
 }

@@ -15,19 +15,17 @@
     "description": "Saved on this device.",
     "language": "Language",
     "theme": "Theme",
-    "themeLight": "Light (high contrast)",
-    "themeDark": "Dark",
     "sound": "Click sound on every point",
-    "vibration": "Vibrate on every point (where supported)"
+    "vibration": "Vibrate on every point (where supported)",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "auto": "Auto"
+    }
   },
   "home": {
     "newMatch": "New match",
     "empty": "No matches yet. Create one to get started.",
-    "section": {
-      "live": "In progress",
-      "scheduled": "Scheduled",
-      "finished": "Finished"
-    },
     "start": "Start",
     "edit": "Edit",
     "continue": "Continue scoring",
@@ -37,21 +35,82 @@
     "deleteBody": "The match and all its points are removed from this device. Export it first if you want a copy.",
     "view": "View match",
     "elsewhere": "Scored on another device",
-    "needsReview": "Needs review"
+    "needsReview": "Needs review",
+    "title": "Dashboard",
+    "vsMonth": "vs {{month}}",
+    "count": {
+      "matches": "Matches",
+      "points": "Points tracked",
+      "players": "Players"
+    },
+    "today": "Today",
+    "results": "Recent results",
+    "allMatches": "All matches",
+    "same": "Same",
+    "more": "more than last month",
+    "fewer": "fewer than last month",
+    "welcome": "Welcome",
+    "liveSet": "Live · Set {{set}}"
   },
   "import": {
     "action": "Import match",
     "invalidFile": "This file isn't a valid match export.",
     "badLog": "This match's points don't add up, so it wasn't imported.",
     "imported": "Match imported.",
-    "importedAsCopy": "This match already exists here, so it was imported as a copy."
+    "importedAsCopy": "This match already exists here, so it was imported as a copy.",
+    "short": "Import"
   },
   "players": {
     "title": "Players",
     "name": "Name",
     "add": "Add player",
     "empty": "No players yet.",
-    "guest": "Guest"
+    "guest": "Guest",
+    "addTitle": "Add player",
+    "editTitle": "Edit player",
+    "profileHint": "Only the name is needed. The rest helps when you pick pairs.",
+    "nameRequired": "Enter a name.",
+    "fullName": "Full name",
+    "level": "Level",
+    "notSet": "Not set",
+    "side": "Preferred side",
+    "sides": {
+      "drive": "Right (drive)",
+      "reves": "Left (revés)",
+      "both": "Either side"
+    },
+    "hand": "Dominant hand",
+    "hands": {
+      "right": "Right",
+      "left": "Left"
+    },
+    "club": "Club",
+    "isGuest": "Guest (not a regular player)",
+    "save": "Save player",
+    "levelValue": "Level {{level}}",
+    "sideShort": {
+      "drive": "Right side",
+      "reves": "Left side",
+      "both": "Either side"
+    },
+    "matches_one": "{{count}} match",
+    "matches_other": "{{count}} matches",
+    "search": "Search players",
+    "filters": {
+      "all": "All",
+      "members": "Members",
+      "guests": "Guests"
+    },
+    "sort": "Sort",
+    "sorts": {
+      "winRate": "Win %",
+      "matches": "Matches",
+      "name": "Name"
+    },
+    "form": "Last results: {{results}}",
+    "won": "won",
+    "lost": "lost",
+    "sortBy": "Sort: {{sort}}"
   },
   "presets": {
     "FIP_PRO_2026": "FIP Pro 2026 (Star Point)",
@@ -110,7 +169,14 @@
     "context": "Type",
     "scheduledAt": "Date and time",
     "venue": "Venue",
-    "court": "Court"
+    "court": "Court",
+    "customise": "Customise",
+    "pairA": "Pair A",
+    "pairB": "Pair B",
+    "optional": "optional",
+    "missingPlayers_one": "Choose {{count}} more player to continue",
+    "missingPlayers_other": "Choose {{count}} more players to continue",
+    "choose": "Choose…"
   },
   "match": {
     "notFound": "Match not found."
@@ -144,7 +210,9 @@
     "undo": "Undo",
     "redo": "Redo",
     "pointUndone": "Point undone",
-    "finished": "Match finished"
+    "finished": "Match finished",
+    "setN": "Set {{n}}",
+    "details": "Match details"
   },
   "prompt": {
     "changeEnds": "Change ends",
@@ -207,7 +275,13 @@
     "signIn": "Sign in to sync",
     "signInPending_one": "Sign in to sync {{count}} change",
     "signInPending_other": "Sign in to sync {{count}} changes",
-    "signInShort": "Sign in"
+    "signInShort": "Sign in",
+    "short": {
+      "synced": "Synced",
+      "pending": "{{count}} to sync",
+      "offline": "Offline · {{count}}",
+      "rejected": "{{count}} refused"
+    }
   },
   "auth": {
     "account": "Account",
@@ -277,5 +351,118 @@
       "INVALID_EVENT": "not a valid change",
       "PRECEDING_EVENT_REJECTED": "an earlier change was refused"
     }
+  },
+  "tabs": {
+    "label": "Main",
+    "home": "Home",
+    "matches": "Matches",
+    "players": "Players",
+    "profile": "Profile"
+  },
+  "live": {
+    "label": "Live",
+    "score": "Score",
+    "view": "View",
+    "barLabel": "Live: {{a}} {{score}} {{b}}. Open the scorer"
+  },
+  "matches": {
+    "title": "Matches",
+    "ft": "FT",
+    "live": "LIVE",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "open": {
+      "scheduled": "Open {{a}} vs {{b}}",
+      "live": "Score {{a}} vs {{b}}",
+      "finished": "Open result: {{a}} vs {{b}}",
+      "watch": "View {{a}} vs {{b}}"
+    },
+    "search": "Search by player",
+    "filter": "Show",
+    "filters": {
+      "all": "All",
+      "live": "Live",
+      "upcoming": "Upcoming",
+      "results": "Results"
+    },
+    "days": "Day",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "tomorrow": "Tomorrow",
+    "none": "No matches match these filters."
+  },
+  "profile": {
+    "account": "Account",
+    "signedOut": "Not signed in",
+    "signedInAs": "Owner · {{email}}",
+    "counts": {
+      "matches": "Matches",
+      "players": "Players",
+      "points": "Points tracked"
+    },
+    "preferences": "Preferences",
+    "data": "Data and sync",
+    "sync": "Sync",
+    "passkeys": "Passkeys",
+    "addPasskey": "Add passkey",
+    "syncedPasskey": "Synced passkey",
+    "devicePasskey": "Passkey on one device",
+    "added": "Added {{date}}",
+    "addPasskeyFailed": "The passkey wasn't added. Try again.",
+    "signedOutHint": "Everything works on this device. Sign in to sync."
+  },
+  "detail": {
+    "sections": "Match sections",
+    "tabs": {
+      "summary": "Summary",
+      "points": "Points"
+    },
+    "finalFor": "Final · {{duration}}",
+    "final": "Final",
+    "scheduled": "Scheduled",
+    "sets": "Sets",
+    "hoursMinutes": "{{h}}h {{m}}m",
+    "onlyMinutes": "{{m}}m",
+    "desc": {
+      "notStarted": "Not started yet.",
+      "leads": "In progress: {{pair}} lead in sets.",
+      "level": "In progress, level in sets.",
+      "endedWinner": "{{pair}} won by {{reason}}.",
+      "endedNoWinner": "Ended early: {{reason}}, no winner.",
+      "straightSets": "{{pair}} won in straight sets.",
+      "decidingSet": "{{pair}} won in a deciding set.",
+      "superTieBreak": "{{pair}} won in a super tiebreak.",
+      "comeback": "{{pair}} came back from a set down to win."
+    },
+    "breaks": "Breaks of serve: {{a}}–{{b}}",
+    "goldenPoints": "Golden points won: {{a}}–{{b}}",
+    "starPoints": "Star Points won: {{a}}–{{b}}",
+    "pointsPlayed": "Points played",
+    "noPoints": "No points played yet.",
+    "setN": "Set {{n}}",
+    "export": "Export JSON",
+    "tag": {
+      "breakPoint": "Break point",
+      "setPoint": "Set point",
+      "matchPoint": "Match point",
+      "goldenPoint": "Golden point",
+      "starPoint": "Star Point",
+      "tieBreak": "Tiebreak",
+      "matchTieBreak": "Super tiebreak",
+      "changeEnds": "Change ends"
+    }
+  },
+  "presetsShort": {
+    "FIP_PRO_2026": "FIP Pro 2026",
+    "CLUB_STANDARD": "Club",
+    "MINI_SETS": "Short sets",
+    "SINGLE_SET": "Single set",
+    "custom": "Custom"
+  },
+  "presetHints": {
+    "FIP_PRO_2026": "Star Point · 3 sets",
+    "CLUB_STANDARD": "Golden point · super tiebreak",
+    "MINI_SETS": "Sets to 4",
+    "SINGLE_SET": "One set to 6"
   }
 }

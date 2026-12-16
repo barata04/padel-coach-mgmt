@@ -1,7 +1,7 @@
 // S2 §5.7: touch targets ≥ 64 px in every layout; WCAG AA (including contrast) in both themes.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { changeEnds, createMatch, setup, tap } from "./helpers";
+import { changeEnds, createMatch, newMatchLink, setup, tap } from "./helpers";
 
 async function expectNoViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -21,7 +21,16 @@ for (const theme of ["light", "dark"] as const) {
     await setup(page, { theme });
     await expectNoViolations(page);
     await createMatch(page);
-    await page.getByTestId("match-card").getByRole("link", { name: "Start" }).click();
+    await expectNoViolations(page); // the match detail
+    for (const path of ["/matches", "/players", "/profile"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectNoViolations(page);
+    }
+    await page.goBack();
+    await page.goBack();
+    await page.goBack();
+    await page.getByRole("link", { name: "Start", exact: true }).click();
     await expectNoViolations(page);
     await page.getByRole("button", { name: "Ana", exact: true }).click();
     await page.getByRole("button", { name: "Start match" }).click();
@@ -40,6 +49,6 @@ for (const theme of ["light", "dark"] as const) {
 
 test("the form passes WCAG AA", async ({ page }) => {
   await setup(page);
-  await page.getByRole("link", { name: "New match" }).click();
+  await newMatchLink(page).click();
   await expectNoViolations(page);
 });

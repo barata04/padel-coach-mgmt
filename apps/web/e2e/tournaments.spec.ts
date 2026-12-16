@@ -67,8 +67,12 @@ async function recordNextResult(page: Page) {
   const row = ready.first();
   await row.click();
   const dialog = page.getByRole("dialog");
-  const boxes = dialog.getByRole("spinbutton");
-  for (const [i, v] of ["6", "2", "6", "3"].entries()) await boxes.nth(i).fill(v);
+  const set = (n: number) =>
+    dialog.getByRole("spinbutton", { name: new RegExp(`^Set ${n}, games for`) });
+  await set(1).nth(0).fill("6");
+  await set(1).nth(1).fill("2");
+  await set(2).nth(0).fill("6");
+  await set(2).nth(1).fill("3");
   await dialog.getByRole("button", { name: "Save result" }).click();
   await expect(dialog.getByRole("button", { name: "Clear result" })).toBeVisible();
   await page.keyboard.press("Escape");

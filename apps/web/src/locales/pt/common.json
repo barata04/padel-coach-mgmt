@@ -705,6 +705,7 @@
       "loading": "A carregar o torneio…",
       "reconnecting": "A religar…",
       "liveNow": "Ao vivo agora"
-    }
+    },
+    "timeLabel": "Hora prevista"
   }
 }

@@ -187,6 +187,23 @@ export async function setFixtureCourt(
   }));
 }
 
+/** A fixture's planned start (S8 D6: set by hand); an empty value clears it. */
+export async function setFixtureTime(
+  db: AppDB,
+  tournamentId: string,
+  fixtureId: string,
+  time: string,
+): Promise<void> {
+  await editDraw(db, tournamentId, (d) => ({
+    ...d,
+    fixtures: d.fixtures.map((f) => {
+      if (f.id !== fixtureId) return f;
+      const { time: _t, ...rest } = f;
+      return time ? { ...rest, time } : rest;
+    }),
+  }));
+}
+
 /** Withdraws an entry: its remaining fixtures become walkovers (S8 D10). */
 export async function withdrawEntry(db: AppDB, tournamentId: string, entryId: string) {
   await editDraw(db, tournamentId, (d) => ({

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip, ListCard, Section } from "@/components/courtside/bits";
 import { knockoutRoundKey, type TournamentView } from "@/domain/tournament";
+import { timeOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export function useRoundTitle(view: TournamentView) {
@@ -84,7 +85,7 @@ export function FixtureRow({
   onOpen?: () => void;
   aside?: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const score = view.score(fixture);
   const body = (
     <>
@@ -100,9 +101,14 @@ export function FixtureRow({
             {score.points && <span className="text-muted-foreground"> · {score.points}</span>}
           </span>
         )}
-        {fixture.court && (
+        {(fixture.court || fixture.time) && (
           <span className="text-muted-foreground text-xs">
-            {t("tournaments.court", { court: fixture.court })}
+            {[
+              fixture.court ? t("tournaments.court", { court: fixture.court }) : null,
+              fixture.time && !score ? timeOf(fixture.time, i18n.language) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         )}
       </span>

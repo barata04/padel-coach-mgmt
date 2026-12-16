@@ -705,6 +705,7 @@
       "loading": "Loading the tournament…",
       "reconnecting": "Reconnecting…",
       "liveNow": "Live now"
-    }
+    },
+    "timeLabel": "Planned start"
   }
 }

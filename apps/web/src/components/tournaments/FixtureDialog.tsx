@@ -11,8 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { db, type LocalMatch, type LocalTournament } from "@/db/db";
-import { setFixtureCourt, setResult, startFixture, withdrawEntry } from "@/db/tournaments";
+import {
+  setFixtureCourt,
+  setFixtureTime,
+  setResult,
+  startFixture,
+  withdrawEntry,
+} from "@/db/tournaments";
 import type { TournamentView } from "@/domain/tournament";
+import { fromLocalInput, toLocalInput } from "@/lib/dates";
 import { FixtureStatus, useRoundTitle } from "./FixtureList";
 
 type SetRow = { A: string; B: string };
@@ -143,6 +150,24 @@ export function FixtureDialog({
                 </option>
               ))}
             </NativeSelect>
+          </Label>
+        )}
+
+        {!match && status !== "done" && (
+          <Label className="grid gap-1.5">
+            {t("tournaments.timeLabel")}
+            <Input
+              type="datetime-local"
+              value={fixture.time ? toLocalInput(fixture.time) : ""}
+              onChange={(e) =>
+                void setFixtureTime(
+                  db,
+                  tournament.id,
+                  fixture.id,
+                  e.target.value ? fromLocalInput(e.target.value) : "",
+                )
+              }
+            />
           </Label>
         )}
 

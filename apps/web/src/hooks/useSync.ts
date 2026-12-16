@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { db } from "@/db/db";
 import { backoffMs, useSyncStore } from "@/stores/sync";
 import { callApi } from "@/sync/api";
-import { outboxCounts, syncOnce } from "@/sync/worker";
+import { outboxCounts, outboxSignature, syncOnce } from "@/sync/worker";
 
 const DEBOUNCE_MS = 1000;
 const PENDING_TIMER_MS = 30_000;
@@ -65,12 +65,13 @@ export function useSync() {
     const unsubscribeNudges = useSyncStore.subscribe((s, prev) => {
       if (s.nudges !== prev.nudges) void run();
     });
-    let lastPending: number | undefined;
-    // Anything new to send (points, or a player or match edited) starts a pass soon.
-    const pendingSub = liveQuery(async () => (await outboxCounts(db)).pending).subscribe({
-      next: (pending) => {
-        if (lastPending !== undefined && pending > lastPending) soon();
-        lastPending = pending;
+    // Anything new to send (a point, or a player or match edited, also during a pass) starts a
+    // pass soon. An emptied outbox doesn't.
+    let last: string | undefined;
+    const pendingSub = liveQuery(() => outboxSignature(db)).subscribe({
+      next: (signature) => {
+        if (last !== undefined && signature !== last && signature !== "") soon();
+        last = signature;
       },
     });
 

@@ -1,6 +1,6 @@
 # 00 — Vision & Scope
 
-> Status: **DRAFT v0.1** — awaiting Barata's review. Nothing here is final until marked `Accepted` in `docs/decisions/`.
+> Status: **v0.2** (2026-12-16). Reviewed on Barata's behalf by Claude (delegated 2026-12-16): no changes to the content; every capability C1–C7 is now covered by a roadmap slice with a spec (S0–S9). Architectural choices still live only in Accepted ADRs in `docs/decisions/`.
 
 ## 1. Why this exists
 

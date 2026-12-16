@@ -1,0 +1,6 @@
+#!/bin/sh
+# archive_command (S4 §3.3). With WALG_ENABLED unset (local and CI stacks without a bucket),
+# WAL is not archived; production sets WALG_ENABLED=1, and backup-verify catches a stale archive.
+set -eu
+[ "${WALG_ENABLED:-0}" = 1 ] || exit 0
+exec wal-g wal-push "$1"

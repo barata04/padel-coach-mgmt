@@ -1,0 +1,39 @@
+#!/bin/sh
+# Restores the latest backup into this (empty) container and checks it (S4 §3.3). Used by
+# backup-verify.yml against production, and by CI against MinIO. Prints JSON, exits non-zero
+# on any failed check. Needs the WAL-G settings in the environment, read-only access is enough.
+set -eu
+: "${PGDATA:?}" "${MAX_BACKUP_AGE_HOURS:=26}"
+fail() { echo "{\"level\":\"error\",\"msg\":\"restore check failed\",\"check\":\"$1\"}"; exit 1; }
+
+latest_time=$(wal-g backup-list --json | jq -r 'max_by(.time) | .time')
+[ -n "$latest_time" ] && [ "$latest_time" != null ] || fail "no backup found"
+age_hours=$(( ($(date -u +%s) - $(date -u -d "$latest_time" +%s)) / 3600 ))
+[ "$age_hours" -lt "$MAX_BACKUP_AGE_HOURS" ] || fail "latest backup is ${age_hours}h old"
+
+wal-g backup-fetch "$PGDATA" LATEST
+touch "$PGDATA/recovery.signal"
+cat >>"$PGDATA/postgresql.auto.conf" <<CONF
+restore_command = 'wal-g wal-fetch %f %p'
+recovery_target_action = 'promote'
+archive_mode = 'off'
+CONF
+chmod 0700 "$PGDATA"
+pg_ctl -D "$PGDATA" -w -t 600 -o "-c listen_addresses=''" start
+until [ "$(psql -tAc 'select pg_is_in_recovery()' postgres)" = f ]; do sleep 1; done
+
+db=${VERIFY_DB:-padel}
+q() { psql -v ON_ERROR_STOP=1 -tAc "$1" "$db"; }
+migrations=$(q "select count(*) from drizzle.__drizzle_migrations") || fail "migrations table"
+[ "$migrations" -ge "${MIN_MIGRATIONS:-1}" ] || fail "only $migrations migrations"
+players=$(q "select count(*) from players")
+matches=$(q "select count(*) from matches")
+events=$(q "select count(*) from match_events")
+gaps=$(q "select count(*) from (select match_id, max(seq) - min(seq) + 1 - count(*) as missing
+  from match_events group by match_id) t where missing <> 0")
+[ "$gaps" = 0 ] || fail "seq gaps in $gaps matches"
+if [ -n "${EXTRA_CHECK_SQL:-}" ]; then
+  [ "$(q "$EXTRA_CHECK_SQL")" = t ] || fail "extra check"
+fi
+pg_ctl -D "$PGDATA" -w stop
+echo "{\"level\":\"info\",\"msg\":\"restore ok\",\"backupTime\":\"$latest_time\",\"migrations\":$migrations,\"players\":$players,\"matches\":$matches,\"events\":$events}"

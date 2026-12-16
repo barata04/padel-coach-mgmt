@@ -1,0 +1,21 @@
+#!/bin/sh
+# Daily base backup and retention (S4 D11): 14 full backups with their WAL, plus the first backup
+# of each month kept for 6 months. Run inside the postgres container by the host's timer.
+set -eu
+: "${PGDATA:?}"
+wal-g backup-push "$PGDATA"
+
+latest=$(wal-g backup-list --json | jq -r 'max_by(.time) | .backup_name')
+month=$(date -u +%Y-%m)
+# The first backup of the month becomes permanent.
+if ! wal-g backup-list --detail --json | jq -e --arg m "$month" \
+  'map(select(.is_permanent and (.time | startswith($m)))) | length > 0' >/dev/null; then
+  wal-g backup-mark "$latest"
+fi
+# Monthly backups older than 6 months stop being permanent, so retention removes them.
+cutoff=$(date -u -d '6 months ago' +%Y-%m-%dT%H:%M:%SZ)
+wal-g backup-list --detail --json | jq -r --arg c "$cutoff" \
+  '.[] | select(.is_permanent and .time < $c) | .backup_name' |
+  while read -r name; do wal-g backup-mark -i "$name"; done
+wal-g delete retain FULL 14 --confirm
+echo "{\"level\":\"info\",\"msg\":\"backup done\",\"backup\":\"$latest\"}"

@@ -10,5 +10,8 @@
 docs
 infra
 deploy
+# The deploy images copy only their own files.
+!deploy/postgres/bin
+!deploy/proxy
 *.md
 !README.md

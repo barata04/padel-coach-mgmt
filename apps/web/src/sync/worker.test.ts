@@ -17,7 +17,7 @@ import {
 import type { ApiCall } from "./api";
 import { FakeServer } from "./fake-server";
 import { checkLease, takeOver } from "./lease";
-import { outboxCounts, syncOnce } from "./worker";
+import { outboxCounts, outboxSignature, syncOnce } from "./worker";
 
 let db: AppDB;
 let server: FakeServer;
@@ -193,6 +193,18 @@ describe("sync worker (ADR-004)", () => {
     expect(await outboxCounts(db)).toEqual({ pending: 1, rejected: 0 });
     await syncOnce(db, server.api);
     expect(await outboxCounts(db)).toEqual({ pending: 0, rejected: 0 });
+  });
+
+  it("changes the outbox signature when a player is edited again before its upload", async () => {
+    expect(await outboxSignature(db)).toBe("");
+    const p = await addPlayer(db, "Ana");
+    const first = await outboxSignature(db);
+    await updatePlayer(db, p.id, { displayName: "Ana", isGuest: false, level: 4 });
+    // Still one pending change, but a different one: the sync hook must start another pass.
+    expect(await outboxCounts(db)).toEqual({ pending: 1, rejected: 0 });
+    expect(await outboxSignature(db)).not.toBe(first);
+    await syncOnce(db, server.api);
+    expect(await outboxSignature(db)).toBe("");
   });
 
   it("names the device in every request", async () => {

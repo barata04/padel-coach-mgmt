@@ -249,3 +249,21 @@ export async function outboxCounts(db: AppDB) {
   ]);
   return { pending: events + players + matches, rejected };
 }
+
+/**
+ * What is waiting to be sent, as a string that changes whenever the outbox does: a new event, or
+ * a player or match edited again, even while a pass is uploading its previous version (the count
+ * alone stays the same then).
+ */
+export async function outboxSignature(db: AppDB): Promise<string> {
+  const [events, players, matches] = await Promise.all([
+    db.events.where("sync").equals("pending").count(),
+    db.players.filter((p) => p.uploadedVersion !== p.updatedAt).toArray(),
+    db.matches
+      .filter((m) => !m.localOnly && !m.leaseLost && m.uploadedVersion !== m.updatedAt)
+      .toArray(),
+  ]);
+  if (events + players.length + matches.length === 0) return "";
+  const edits = [...players, ...matches].map((x) => `${x.id}@${x.updatedAt}`).sort();
+  return `${events}|${edits.join(",")}`;
+}

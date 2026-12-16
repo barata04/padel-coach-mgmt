@@ -12,6 +12,7 @@ import pg from "pg";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import { createLiveHub } from "./live/hub.ts";
 import type { Mail } from "./mailer.ts";
 import { issueSetupTokenIfNeeded } from "./setup-token.ts";
 
@@ -20,19 +21,26 @@ const port = Number(process.env.PORT ?? 3100);
 const url = new URL(admin);
 url.pathname = "/padel_e2e";
 
-const c = new pg.Client({ connectionString: admin });
-await c.connect();
-await c.query(`drop database if exists padel_e2e with (force)`);
-await c.query(`create database padel_e2e`);
-await c.end();
+// S5 D12: a second instance (E2E_SECOND=1) shares the first one's database, as production
+// instances do, and leaves it alone.
+const second = process.env.E2E_SECOND === "1";
+if (!second) {
+  const c = new pg.Client({ connectionString: admin });
+  await c.connect();
+  await c.query(`drop database if exists padel_e2e with (force)`);
+  await c.query(`create database padel_e2e`);
+  await c.end();
+}
 
 const database = createDatabase(url.toString());
-await migrateDatabase(database.db);
+if (!second) await migrateDatabase(database.db);
 
 const env: Env = {
   PORT: port,
   SHUTDOWN_DRAIN_SECONDS: 0,
   SMTP_PORT: 587,
+  LIVE_MAX_STREAMS: 2000,
+  LIVE_MAX_PER_IP: 1000,
   DATABASE_URL: url.toString(),
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456",
   OWNER_EMAIL: "owner@e2e.test",
@@ -44,7 +52,9 @@ const auth = createAuth(database.db, env, {
   extraPlugins: [testUtils()],
   mailer: { send: async (m) => void sent.push(m) },
 });
-await issueSetupTokenIfNeeded(database.db, env);
+if (!second) await issueSetupTokenIfNeeded(database.db, env);
+const live = createLiveHub(url.toString(), { maxStreams: 2000, maxPerClient: 1000 });
+await live.start();
 
 interface Helpers {
   createUser(o: { email: string; name: string }): { id: string };
@@ -77,7 +87,7 @@ root.get("/api/e2e/last-magic-link", (ctx) => {
   const last = sent.at(-1);
   return ctx.json({ count: sent.length, url: last?.text.match(/https?:\/\/\S+/)?.[0] ?? null });
 });
-root.route("/", createApp({ db: database.db, auth, env, magicLinks: true }));
+root.route("/", createApp({ db: database.db, auth, env, magicLinks: true, live }));
 
 serve({ fetch: root.fetch, port }, () => {
   console.log(JSON.stringify({ level: "info", msg: "e2e api listening", port }));

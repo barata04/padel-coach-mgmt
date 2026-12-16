@@ -6,6 +6,8 @@ import { testUtils } from "better-auth/plugins";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import { createLiveHub, type LiveHub, type StreamLimits } from "./live/hub.ts";
+import { DEFAULT_STREAM_SETTINGS, type StreamSettings } from "./live/stream.ts";
 import type { Mail } from "./mailer.ts";
 
 export const OWNER = "owner@example.test";
@@ -14,6 +16,8 @@ export const testEnv = (url: string): Env => ({
   PORT: 0,
   SHUTDOWN_DRAIN_SECONDS: 0,
   SMTP_PORT: 587,
+  LIVE_MAX_STREAMS: 2000,
+  LIVE_MAX_PER_IP: 1000,
   DATABASE_URL: url,
   BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
   OWNER_EMAIL: OWNER,
@@ -39,8 +43,18 @@ export type Client = (
 
 export interface TestApi {
   readonly t: TestDatabase;
-  /** Another app instance with its own pool, over the same database. */
-  secondInstance(): { request: Client; close(): Promise<void> };
+  /** Another app instance with its own pool and LISTEN hub, over the same database. */
+  secondInstance(): Promise<{
+    app: ReturnType<typeof createApp>;
+    request: Client;
+    close(): Promise<void>;
+  }>;
+  /** The owner's signed-in headers (cookies). */
+  ownerHeaders(): Headers;
+  /** This instance's LISTEN hub (S5). */
+  readonly live: LiveHub;
+  /** Stops the hub and drops the database. */
+  close(): Promise<void>;
   request: Client;
   signIn(email: string): Promise<Headers>;
   /** The app itself, for requests that need the raw response (redirects, cookies). */
@@ -68,13 +82,23 @@ function client(
   };
 }
 
-export async function startTestApi(opts: { magicLinks?: boolean } = {}): Promise<TestApi> {
+export interface TestApiOptions {
+  readonly magicLinks?: boolean;
+  readonly streamSettings?: Partial<StreamSettings>;
+  readonly limits?: Partial<StreamLimits>;
+}
+
+export async function startTestApi(opts: TestApiOptions = {}): Promise<TestApi> {
   const t = await createTestDatabase();
   const env = testEnv(t.url);
   const sent: Mail[] = [];
   const mailer = opts.magicLinks ? { send: async (m: Mail) => void sent.push(m) } : null;
   const auth = createAuth(t.db, env, { extraPlugins: [testUtils()], mailer });
-  const app = createApp({ db: t.db, auth, env, magicLinks: Boolean(mailer) });
+  const limits = { maxStreams: 2000, maxPerClient: 1000, ...opts.limits };
+  const streamSettings = { ...DEFAULT_STREAM_SETTINGS, ...opts.streamSettings };
+  const live = createLiveHub(t.url, limits);
+  await live.start();
+  const app = createApp({ db: t.db, auth, env, magicLinks: Boolean(mailer), live, streamSettings });
   const helpers = ((await auth.$context) as unknown as { test: TestHelpers }).test;
   let ownerHeaders: Headers | undefined;
 
@@ -90,10 +114,31 @@ export async function startTestApi(opts: { magicLinks?: boolean } = {}): Promise
     sent,
     request: client(app, () => ownerHeaders),
     signIn,
-    secondInstance() {
+    live,
+    ownerHeaders: () => new Headers(ownerHeaders),
+    async close() {
+      await live.close();
+      await t.drop();
+    },
+    async secondInstance() {
       const other = createDatabase(t.url, { max: 3 });
-      const app2 = createApp({ db: other.db, auth: createAuth(other.db, env), env });
-      return { request: client(app2, () => ownerHeaders), close: () => other.close() };
+      const live2 = createLiveHub(t.url, limits);
+      await live2.start();
+      const app2 = createApp({
+        db: other.db,
+        auth: createAuth(other.db, env),
+        env,
+        live: live2,
+        streamSettings,
+      });
+      return {
+        app: app2,
+        request: client(app2, () => ownerHeaders),
+        close: async () => {
+          await live2.close();
+          await other.close();
+        },
+      };
     },
   };
 }

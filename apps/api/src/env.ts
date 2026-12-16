@@ -17,6 +17,9 @@ export const Env = z.object({
    * move traffic to the new container before this one closes (zero-downtime rollouts, S4 §3.2).
    */
   SHUTDOWN_DRAIN_SECONDS: z.coerce.number().min(0).max(60).default(0),
+  /** Live stream limits per instance and per client (S5 D7); a load test (S7) tunes them. */
+  LIVE_MAX_STREAMS: z.coerce.number().int().min(1).default(2000),
+  LIVE_MAX_PER_IP: z.coerce.number().int().min(1).default(20),
   /** The OpenTelemetry collector's OTLP/HTTP URL (S4 §3.5). Telemetry is off without it. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   /** The release's commit sha, reported as service.version. */

@@ -26,6 +26,9 @@
 			refresh 1s
 		}
 		flush_interval -1
+		# The API counts live streams per client (S5 D7): pass the address Caddy resolved through
+		# trusted_proxies, never a header a client could set itself.
+		header_up CF-Connecting-IP {client_ip}
 		transport http {
 			read_timeout 1h
 		}

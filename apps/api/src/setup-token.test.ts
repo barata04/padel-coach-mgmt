@@ -20,7 +20,7 @@ run("owner setup (S3 D2)", () => {
     api = await startTestApi();
   });
   afterAll(async () => {
-    await api?.t.drop();
+    await api?.close();
   });
 
   it("issues a token while no passkey exists, and only the latest one is valid", async () => {

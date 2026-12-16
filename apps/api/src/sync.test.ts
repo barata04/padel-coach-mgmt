@@ -83,7 +83,7 @@ run("sync API against Postgres", () => {
     api = await startTestApi();
   });
   afterAll(async () => {
-    await api?.t.drop();
+    await api?.close();
   });
 
   describe("access", () => {
@@ -225,7 +225,7 @@ run("sync API against Postgres", () => {
     });
 
     it("behaves the same across two API instances (stateless)", async () => {
-      const second = api.secondInstance();
+      const second = await api.secondInstance();
       try {
         const { matchId } = await newMatch();
         const events = log(40);
@@ -370,16 +370,18 @@ run("sync API against Postgres", () => {
     });
   });
 
-  it("documents every sync route in the OpenAPI document", async () => {
+  it("documents every sync and live route in the OpenAPI document", async () => {
     const doc = (await api.request("GET", "/api/openapi.json")).body as {
       paths: Record<string, object>;
     };
     expect(Object.keys(doc.paths).sort()).toEqual([
+      "/api/live/{shareId}",
       "/api/matches",
       "/api/matches/{id}",
       "/api/matches/{id}/events",
       "/api/matches/{id}/lease",
       "/api/matches/{id}/lease/takeover",
+      "/api/matches/{id}/share",
       "/api/players",
       "/api/players/{id}",
     ]);

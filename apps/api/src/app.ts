@@ -5,7 +5,10 @@ import { type Db, ping } from "@padel-coach-mgmt/db";
 import { routePath } from "hono/route";
 import { AUTH_BASE_PATH, type Auth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import type { LiveHub } from "./live/hub.ts";
+import { DEFAULT_STREAM_SETTINGS, type StreamSettings } from "./live/stream.ts";
 import { log } from "./log.ts";
+import { liveRoutes } from "./routes/live.ts";
 import { syncRoutes } from "./routes/sync.ts";
 
 export interface AppDeps {
@@ -16,6 +19,10 @@ export interface AppDeps {
   readonly draining?: () => boolean;
   /** True when the server can send magic links (SMTP configured, S4 §3.6). */
   readonly magicLinks?: boolean;
+  /** This instance's LISTEN hub (S5); live routes are off without one. */
+  readonly live?: LiveHub;
+  /** Overrides for tests (page size, heartbeat, end delay). */
+  readonly streamSettings?: StreamSettings;
 }
 
 /**
@@ -59,6 +66,19 @@ export function createApp(deps?: AppDeps) {
       c.json<AuthMethods>({ passkey: true, magicLink: deps.magicLinks ?? false }),
     );
     app.on(["GET", "POST"], `${AUTH_BASE_PATH}/*`, (c) => deps.auth.handler(c.req.raw));
+    // Before the sync routes: those require X-Device-Id, which EventSource can't send.
+    if (deps.live) {
+      app.route(
+        "/api",
+        liveRoutes({
+          db: deps.db,
+          auth: deps.auth,
+          env: deps.env,
+          live: deps.live,
+          streamSettings: deps.streamSettings ?? DEFAULT_STREAM_SETTINGS,
+        }),
+      );
+    }
     app.route("/api", syncRoutes(deps));
   }
 

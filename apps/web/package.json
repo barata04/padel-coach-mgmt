@@ -22,6 +22,7 @@
     "@padel-coach-mgmt/analytics": "workspace:*",
     "@padel-coach-mgmt/contracts": "workspace:*",
     "@padel-coach-mgmt/scoring-engine": "workspace:*",
+    "@padel-coach-mgmt/tournaments": "workspace:*",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
     "better-auth": "1.7.30",

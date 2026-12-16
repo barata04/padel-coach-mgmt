@@ -40,6 +40,7 @@ import {
   setCaptureLevel,
   undo,
 } from "@/db/repo";
+import { FixtureLocked } from "@/db/tournaments";
 import { latestUndoable, other, pairOf, teamOf } from "@/domain/match";
 import { reportOf } from "@/domain/report";
 import { useLeaseWatch } from "@/hooks/useLeaseWatch";
@@ -84,6 +85,8 @@ function ScoreMatch() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [now, setNow] = useState(() => Date.now());
+  /** Undo refused: the next round of the tournament already depends on this result (S8 §3). */
+  const [fixtureLocked, setFixtureLocked] = useState(false);
 
   // Read-only: another device scores it, or refused points wait for review (ADR-004, S3 D5).
   const readOnly = !!view && !view.scoredHere;
@@ -171,6 +174,10 @@ function ScoreMatch() {
     setTag(null);
     const undone = await undo(db, matchId).catch((e: unknown) => {
       if (e instanceof MatchReadOnly) return undefined;
+      if (e instanceof FixtureLocked) {
+        setFixtureLocked(true);
+        return undefined;
+      }
       throw e;
     });
     setReceiver(null);
@@ -332,7 +339,15 @@ function ScoreMatch() {
               <ArrowLeftIcon />
             </Button>
           }
-          middle={<SyncStatus compact />}
+          middle={
+            fixtureLocked ? (
+              <p role="status" className="text-center text-sm">
+                {t("tournaments.locked")}
+              </p>
+            ) : (
+              <SyncStatus compact />
+            )
+          }
           end={
             <MatchMenu
               matchId={matchId}

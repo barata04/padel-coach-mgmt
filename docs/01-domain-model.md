@@ -56,7 +56,7 @@ Event types (initial set):
 ### Tournament
 `id, name, format (groups_knockout | round_robin | single_elim | americano | mexicano), matchFormat, dates, venue, status`
 - `TournamentEntry` (pair or individual player for Americano/Mexicano)
-- `Group`, `Round`, `Fixture`, which links to a Match.
+- `Group`, `Round`, `Fixture`, which links to a Match. Stored together as the tournament's draw, one synced document (S8 B2); a match names its `tournamentId` and `fixtureId`.
 - Americano/Mexicano: rotating partners, scored by total points rather than sets, so a separate scoring mode is needed.
 
 ## 3. Scoring engine rules (must be covered by tests)

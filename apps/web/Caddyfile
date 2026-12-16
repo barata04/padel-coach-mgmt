@@ -21,7 +21,7 @@
 	header @overlay X-Robots-Tag "noindex, nofollow"
 	# Rewrites are mutually exclusive: the first that matches wins, so this comes before try_files.
 	rewrite /overlay/* /overlay.html?{query}
-	@public path /live/*
+	@public path /live/* /t/*
 	header @public X-Robots-Tag "noindex, nofollow"
 
 	try_files {path} /index.html

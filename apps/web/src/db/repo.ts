@@ -24,6 +24,7 @@ import { newId } from "@/domain/ids";
 import { initialServeOrder, latestUndoable, replayStored, statusOf } from "@/domain/match";
 import { reportOf } from "@/domain/report";
 import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "./db";
+import { FixtureLocked, fixtureCanChange } from "./tournaments";
 
 /** The engine refused an event; nothing was written. */
 /**
@@ -325,6 +326,13 @@ export function endMatch(
 export async function undo(db: AppDB, matchId: string): Promise<MatchEvent | null> {
   const match = await db.matches.get(matchId);
   if (!match) return null;
+  if (match.tournamentId && match.fixtureId) {
+    // A result the next round already depends on can't change (S8 §3).
+    const t = await db.tournaments.get(match.tournamentId);
+    if (t && !(await fixtureCanChange(db, t, match.fixtureId))) {
+      throw new FixtureLocked(match.fixtureId);
+    }
+  }
   const target = latestUndoable(replayStored(match, await eventsOf(db, matchId)).state);
   if (!target) return null;
   await append(db, matchId, { type: "PointVoided", id: newId(), targetEventId: target.id });

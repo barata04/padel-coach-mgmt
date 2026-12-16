@@ -9,8 +9,10 @@ import {
   PlayersPage,
   type PulledMatch,
   type PulledPlayer,
+  type PulledTournament,
+  TournamentsPage,
 } from "@padel-coach-mgmt/contracts";
-import type { AppDB, LocalEvent, LocalMatch, LocalPlayer } from "@/db/db";
+import type { AppDB, LocalEvent, LocalMatch, LocalPlayer, LocalTournament } from "@/db/db";
 import type { ApiCall, ApiResponse } from "./api";
 
 /** Why a pull stopped; the worker turns it into a pause or a retry. */
@@ -37,13 +39,14 @@ async function get<T>(
   return parsed.data;
 }
 
-const cursorKey = (kind: "players" | "matches") => `pull.${kind}.cursor`;
+type Kind = "players" | "matches" | "tournaments";
+const cursorKey = (kind: Kind) => `pull.${kind}.cursor`;
 
 async function pullPages<T>(
   db: AppDB,
   api: ApiCall,
   device: string,
-  kind: "players" | "matches",
+  kind: Kind,
   schema: Parameters<typeof get<{ items: T[]; cursor: string | null; more: boolean }>>[3],
   apply: (items: readonly T[]) => Promise<void>,
 ) {
@@ -55,7 +58,8 @@ async function pullPages<T>(
       device,
       schema,
     );
-    await db.transaction("rw", [db.players, db.matches, db.events, db.meta], async () => {
+    const tables = [db.players, db.matches, db.events, db.meta, db.tournaments];
+    await db.transaction("rw", tables, async () => {
       await apply(page.items);
       if (page.cursor) await db.meta.put({ key: cursorKey(kind), value: page.cursor });
     });
@@ -131,6 +135,9 @@ function fromServer(m: PulledMatch): LocalMatch {
     ...(m.court ? { court: m.court } : {}),
     ...(m.scheduledAt ? { scheduledAt: m.scheduledAt } : {}),
     ...(m.captureLevel === "L2" ? { captureLevel: "L2" as const } : {}),
+    ...(m.tournamentId && m.fixtureId
+      ? { tournamentId: m.tournamentId, fixtureId: m.fixtureId }
+      : {}),
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
     ...(m.deletedAt ? { deletedAt: m.deletedAt } : {}),
@@ -166,6 +173,29 @@ async function applyMatches(db: AppDB, device: string, items: readonly PulledMat
     }
     await db.matches.update(m.id, { serverLastSeq: m.lastSeq });
     await applyLease(db, m.id, m.lease, device);
+  }
+}
+
+async function applyTournaments(db: AppDB, items: readonly PulledTournament[]) {
+  for (const t of items) {
+    if (localWins(await db.tournaments.get(t.id), t.updatedAt)) continue;
+    const next: LocalTournament = {
+      id: t.id,
+      name: t.name,
+      format: t.format,
+      matchFormat: t.matchFormat,
+      ...(t.startsOn ? { startsOn: t.startsOn } : {}),
+      ...(t.endsOn ? { endsOn: t.endsOn } : {}),
+      ...(t.venue ? { venue: t.venue } : {}),
+      courts: t.courts,
+      status: t.status,
+      draw: t.draw,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+      ...(t.deletedAt ? { deletedAt: t.deletedAt } : {}),
+      uploadedVersion: t.updatedAt,
+    };
+    await db.tournaments.put(next);
   }
 }
 
@@ -211,6 +241,9 @@ async function needsEvents(db: AppDB, m: LocalMatch) {
 export async function pull(db: AppDB, api: ApiCall, device: string) {
   await pullPages<PulledPlayer>(db, api, device, "players", PlayersPage, (items) =>
     applyPlayers(db, items),
+  );
+  await pullPages<PulledTournament>(db, api, device, "tournaments", TournamentsPage, (items) =>
+    applyTournaments(db, items),
   );
   await pullPages<PulledMatch>(db, api, device, "matches", MatchesPage, (items) =>
     applyMatches(db, device, items),

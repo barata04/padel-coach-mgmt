@@ -15,8 +15,12 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TabsIndexRouteImport } from './routes/_tabs/index'
 import { Route as TabsPlayersRouteImport } from './routes/_tabs/players'
 import { Route as TabsProfileRouteImport } from './routes/_tabs/profile'
+import { Route as TabsTournamentsRouteImport } from './routes/_tabs/tournaments'
 import { Route as LiveShareIdRouteImport } from './routes/live/$shareId'
 import { Route as MatchesNewRouteImport } from './routes/matches/new'
+import { Route as TShareIdRouteImport } from './routes/t/$shareId'
+import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments/$tournamentId'
+import { Route as TournamentsNewRouteImport } from './routes/tournaments/new'
 import { Route as TabsMatchesIndexRouteImport } from './routes/_tabs/matches/index'
 import { Route as MatchesMatchIdIndexRouteImport } from './routes/matches/$matchId/index'
 import { Route as MatchesMatchIdDetailsRouteImport } from './routes/matches/$matchId/details'
@@ -54,6 +58,11 @@ const TabsProfileRoute = TabsProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => TabsRoute,
 } as any)
+const TabsTournamentsRoute = TabsTournamentsRouteImport.update({
+  id: '/tournaments',
+  path: '/tournaments',
+  getParentRoute: () => TabsRoute,
+} as any)
 const LiveShareIdRoute = LiveShareIdRouteImport.update({
   id: '/live/$shareId',
   path: '/live/$shareId',
@@ -62,6 +71,21 @@ const LiveShareIdRoute = LiveShareIdRouteImport.update({
 const MatchesNewRoute = MatchesNewRouteImport.update({
   id: '/matches/new',
   path: '/matches/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TShareIdRoute = TShareIdRouteImport.update({
+  id: '/t/$shareId',
+  path: '/t/$shareId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
+  id: '/tournaments/$tournamentId',
+  path: '/tournaments/$tournamentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsNewRoute = TournamentsNewRouteImport.update({
+  id: '/tournaments/new',
+  path: '/tournaments/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TabsMatchesIndexRoute = TabsMatchesIndexRouteImport.update({
@@ -106,8 +130,12 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/players': typeof TabsPlayersRoute
   '/profile': typeof TabsProfileRoute
+  '/tournaments': typeof TabsTournamentsRoute
   '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
+  '/t/$shareId': typeof TShareIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
   '/matches/$matchId/review': typeof MatchesMatchIdReviewRoute
@@ -121,8 +149,12 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/players': typeof TabsPlayersRoute
   '/profile': typeof TabsProfileRoute
+  '/tournaments': typeof TabsTournamentsRoute
   '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
+  '/t/$shareId': typeof TShareIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/': typeof TabsIndexRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
@@ -139,8 +171,12 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_tabs/players': typeof TabsPlayersRoute
   '/_tabs/profile': typeof TabsProfileRoute
+  '/_tabs/tournaments': typeof TabsTournamentsRoute
   '/live/$shareId': typeof LiveShareIdRoute
   '/matches/new': typeof MatchesNewRoute
+  '/t/$shareId': typeof TShareIdRoute
+  '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/_tabs/': typeof TabsIndexRoute
   '/matches/$matchId/details': typeof MatchesMatchIdDetailsRoute
   '/matches/$matchId/edit': typeof MatchesMatchIdEditRoute
@@ -158,8 +194,12 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/players'
     | '/profile'
+    | '/tournaments'
     | '/live/$shareId'
     | '/matches/new'
+    | '/t/$shareId'
+    | '/tournaments/$tournamentId'
+    | '/tournaments/new'
     | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
     | '/matches/$matchId/review'
@@ -173,8 +213,12 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/players'
     | '/profile'
+    | '/tournaments'
     | '/live/$shareId'
     | '/matches/new'
+    | '/t/$shareId'
+    | '/tournaments/$tournamentId'
+    | '/tournaments/new'
     | '/'
     | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
@@ -190,8 +234,12 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_tabs/players'
     | '/_tabs/profile'
+    | '/_tabs/tournaments'
     | '/live/$shareId'
     | '/matches/new'
+    | '/t/$shareId'
+    | '/tournaments/$tournamentId'
+    | '/tournaments/new'
     | '/_tabs/'
     | '/matches/$matchId/details'
     | '/matches/$matchId/edit'
@@ -208,6 +256,9 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   LiveShareIdRoute: typeof LiveShareIdRoute
   MatchesNewRoute: typeof MatchesNewRoute
+  TShareIdRoute: typeof TShareIdRoute
+  TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRoute
+  TournamentsNewRoute: typeof TournamentsNewRoute
   MatchesMatchIdDetailsRoute: typeof MatchesMatchIdDetailsRoute
   MatchesMatchIdEditRoute: typeof MatchesMatchIdEditRoute
   MatchesMatchIdReviewRoute: typeof MatchesMatchIdReviewRoute
@@ -260,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsProfileRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_tabs/tournaments': {
+      id: '/_tabs/tournaments'
+      path: '/tournaments'
+      fullPath: '/tournaments'
+      preLoaderRoute: typeof TabsTournamentsRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/live/$shareId': {
       id: '/live/$shareId'
       path: '/live/$shareId'
@@ -272,6 +330,27 @@ declare module '@tanstack/react-router' {
       path: '/matches/new'
       fullPath: '/matches/new'
       preLoaderRoute: typeof MatchesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/t/$shareId': {
+      id: '/t/$shareId'
+      path: '/t/$shareId'
+      fullPath: '/t/$shareId'
+      preLoaderRoute: typeof TShareIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$tournamentId': {
+      id: '/tournaments/$tournamentId'
+      path: '/tournaments/$tournamentId'
+      fullPath: '/tournaments/$tournamentId'
+      preLoaderRoute: typeof TournamentsTournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/new': {
+      id: '/tournaments/new'
+      path: '/tournaments/new'
+      fullPath: '/tournaments/new'
+      preLoaderRoute: typeof TournamentsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_tabs/matches/': {
@@ -329,6 +408,7 @@ declare module '@tanstack/react-router' {
 interface TabsRouteChildren {
   TabsPlayersRoute: typeof TabsPlayersRoute
   TabsProfileRoute: typeof TabsProfileRoute
+  TabsTournamentsRoute: typeof TabsTournamentsRoute
   TabsIndexRoute: typeof TabsIndexRoute
   TabsMatchesIndexRoute: typeof TabsMatchesIndexRoute
 }
@@ -336,6 +416,7 @@ interface TabsRouteChildren {
 const TabsRouteChildren: TabsRouteChildren = {
   TabsPlayersRoute: TabsPlayersRoute,
   TabsProfileRoute: TabsProfileRoute,
+  TabsTournamentsRoute: TabsTournamentsRoute,
   TabsIndexRoute: TabsIndexRoute,
   TabsMatchesIndexRoute: TabsMatchesIndexRoute,
 }
@@ -348,6 +429,9 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   LiveShareIdRoute: LiveShareIdRoute,
   MatchesNewRoute: MatchesNewRoute,
+  TShareIdRoute: TShareIdRoute,
+  TournamentsTournamentIdRoute: TournamentsTournamentIdRoute,
+  TournamentsNewRoute: TournamentsNewRoute,
   MatchesMatchIdDetailsRoute: MatchesMatchIdDetailsRoute,
   MatchesMatchIdEditRoute: MatchesMatchIdEditRoute,
   MatchesMatchIdReviewRoute: MatchesMatchIdReviewRoute,

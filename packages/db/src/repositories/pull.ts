@@ -2,7 +2,7 @@
 // (change_xid, id). Only rows written by transactions older than every running one are returned,
 // so a transaction that commits late can never fall behind a cursor already handed out.
 import type { MatchFormat } from "@padel-coach-mgmt/scoring-engine";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { type AnyColumn, and, asc, eq, max, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { matchEvents, matches, matchScorerLease, players } from "../schema/app.ts";
 import { isoTimestamp, isoTimestampOrNull } from "./iso.ts";
@@ -23,19 +23,19 @@ const parseCursor = (cursor: string | null) => {
   return { xid, id: cursor.slice(at + 1) };
 };
 
-const visible = (column: typeof players.changeXid | typeof matches.changeXid) =>
+export const visible = (column: AnyColumn) =>
   sql`${column} < pg_snapshot_xmin(pg_current_snapshot())`;
 
-const after = (
-  xidColumn: typeof players.changeXid | typeof matches.changeXid,
-  idColumn: typeof players.id | typeof matches.id,
-  cursor: string | null,
-) => {
+export const after = (xidColumn: AnyColumn, idColumn: AnyColumn, cursor: string | null) => {
   const c = parseCursor(cursor);
   return c ? sql`(${xidColumn}, ${idColumn}) > (${c.xid}::xid8, ${c.id})` : sql`true`;
 };
 
-function page<T extends { cursor: string }>(rows: T[], limit: number, previous: string | null) {
+export function page<T extends { cursor: string }>(
+  rows: T[],
+  limit: number,
+  previous: string | null,
+) {
   const more = rows.length > limit;
   const items = rows.slice(0, limit);
   return {
@@ -102,6 +102,8 @@ export interface MatchChange {
   readonly court: string | null;
   readonly scheduledAt: string | null;
   readonly captureLevel: string;
+  readonly tournamentId: string | null;
+  readonly fixtureId: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
@@ -134,6 +136,8 @@ export async function matchesChangedSince(
       court: matches.court,
       scheduledAt: isoTimestampOrNull(matches.scheduledAt),
       captureLevel: matches.captureLevel,
+      tournamentId: matches.tournamentId,
+      fixtureId: matches.fixtureId,
       createdAt: isoTimestamp(matches.createdAt),
       updatedAt: isoTimestamp(matches.updatedAt),
       deletedAt: isoTimestampOrNull(matches.deletedAt),

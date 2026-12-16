@@ -5,16 +5,10 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../client.ts";
 import { matchEvents, matches, players } from "../schema/app.ts";
 import { isoTimestamp, isoTimestampOrNull } from "./iso.ts";
-import { touched } from "./matches.ts";
+import { newShareId, touched } from "./matches.ts";
 
 export type ShareResult =
   { readonly kind: "ok"; readonly shareId: string | null } | { readonly kind: "not_found" };
-
-/** 128 random bits, base64url: unguessable, and not derived from the match id. */
-function newShareId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Buffer.from(bytes).toString("base64url");
-}
 
 export async function getShare(db: Db, ownerId: string, matchId: string): Promise<ShareResult> {
   const [row] = await db

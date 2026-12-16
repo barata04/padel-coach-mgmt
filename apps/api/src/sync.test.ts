@@ -385,6 +385,10 @@ run("sync API against Postgres", () => {
       "/api/matches/{id}/summaries",
       "/api/players",
       "/api/players/{id}",
+      "/api/t/{shareId}",
+      "/api/tournaments",
+      "/api/tournaments/{id}",
+      "/api/tournaments/{id}/share",
     ]);
   });
 });

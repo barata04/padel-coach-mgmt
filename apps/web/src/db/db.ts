@@ -1,6 +1,11 @@
 // The device's local database (ADR-014). The match event log is the source of truth (ADR-001):
 // scores are always derived from `events` through the scoring engine, never stored.
-import type { MatchRecord, Player, StoredEvent } from "@padel-coach-mgmt/contracts";
+import type {
+  MatchRecord,
+  Player,
+  StoredEvent,
+  TournamentRecord,
+} from "@padel-coach-mgmt/contracts";
 import Dexie, { type EntityTable, type Table } from "dexie";
 
 export interface MetaRow {
@@ -47,12 +52,19 @@ export type LocalMatch = MatchRecord & {
   readonly serverLastSeq?: number;
 };
 
+/** A tournament and its draw (S8a): one synced document, last write wins (S8 D2). */
+export type LocalTournament = TournamentRecord & {
+  readonly deletedAt?: string;
+  readonly uploadedVersion?: string;
+};
+
 export class AppDB extends Dexie {
   players!: EntityTable<LocalPlayer, "id">;
   matches!: EntityTable<LocalMatch, "id">;
   /** Append-only. Primary key `[matchId+seq]`; event ids are unique across matches. */
   events!: Table<LocalEvent, [string, number]>;
   meta!: EntityTable<MetaRow, "key">;
+  tournaments!: EntityTable<LocalTournament, "id">;
 
   constructor(name = "padel-coach-mgmt") {
     super(name);
@@ -86,6 +98,8 @@ export class AppDB extends Dexie {
             m.localOnly = true;
           });
       });
+    // S8a: tournaments. Matches gain an optional tournament and fixture id (no index needed).
+    this.version(3).stores({ tournaments: "id, updatedAt" });
   }
 }
 

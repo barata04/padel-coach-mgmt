@@ -6,9 +6,16 @@ import { metrics } from "@opentelemetry/api";
 import pg from "pg";
 import { log } from "../log.ts";
 
-export const CHANNELS = ["match_events", "match_leases", "match_shares"] as const;
+export const CHANNELS = [
+  "match_events",
+  "match_leases",
+  "match_shares",
+  "tournament_changes",
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 export const LISTENER_APP_NAME = "padel-live-listener";
+/** The key a tournament's streams subscribe under. */
+export const tournamentKey = (tournamentId: string) => `t:${tournamentId}`;
 
 /** A wake-up for one match's streams, or "resync" after the listener reconnected. */
 export type Signal =
@@ -66,6 +73,10 @@ export function createLiveHub(connectionString: string, limits: StreamLimits): L
         const payload = JSON.parse(n.payload) as Record<string, unknown>;
         if (typeof payload.matchId === "string") {
           dispatch(payload.matchId, { kind: n.channel as Channel, payload });
+        }
+        // A tournament's streams subscribe under its id with this prefix (S8a).
+        if (typeof payload.tournamentId === "string") {
+          dispatch(tournamentKey(payload.tournamentId), { kind: n.channel as Channel, payload });
         }
       } catch {
         // Not ours: ignore.

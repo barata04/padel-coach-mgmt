@@ -15,7 +15,9 @@ app=$(mktemp -d)
 export APP_DIR=$app
 cleanup() {
   (cd "$app" && docker compose -f compose.prod.yaml --profile tools down -v --remove-orphans >/dev/null 2>&1) || true
-  rm -rf "$app"
+  # The data directory belongs to the container's postgres user: remove it from a container.
+  docker run --rm -v "$app:/w" busybox:1.37 rm -rf /w/pgdata >/dev/null 2>&1 || true
+  rm -rf "$app" || true
 }
 trap cleanup EXIT
 cp "$root/deploy/compose.prod.yaml" "$root/deploy/deploy.sh" "$app/"

@@ -93,6 +93,10 @@ export const ApiErrorCode = z.enum([
   "STALE_EPOCH",
   /** Retryable: resend from `expectedClientSeq`. */
   "OUT_OF_ORDER",
+  /** A share link that doesn't exist or was turned off (S5). */
+  "NOT_FOUND",
+  /** Retryable after `Retry-After`: too many live streams (S5 D7). */
+  "BUSY",
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;
 

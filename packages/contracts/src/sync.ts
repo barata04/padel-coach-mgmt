@@ -138,6 +138,9 @@ export const PulledMatch = MatchFields.extend({
   court: z.string().nullable(),
   scheduledAt: IsoDateTime.nullable(),
   deletedAt: IsoDateTime.nullable(),
+  /** Absent from servers before S8a. */
+  tournamentId: Id.nullish(),
+  fixtureId: Id.nullish(),
   /** Who scores it now (ADR-004, ADR-024). */
   lease: Lease,
   /** The server's last event seq (0: none yet). */

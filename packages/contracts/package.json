@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@padel-coach-mgmt/scoring-engine": "workspace:*",
+    "@padel-coach-mgmt/tournaments": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

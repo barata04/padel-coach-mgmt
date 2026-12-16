@@ -153,6 +153,9 @@ export const MatchFields = z.object({
   scheduledAt: IsoDateTime.optional(),
   /** L1 or L2 capture (S6 D2); absent means L1. Changeable during the match. */
   captureLevel: CaptureLevel.optional(),
+  /** A tournament fixture's match (S8a): set when the fixture starts, never changed after. */
+  tournamentId: Id.optional(),
+  fixtureId: Id.optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

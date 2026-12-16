@@ -67,3 +67,17 @@ export {
   PushResponse,
   SETUP_TOKEN_CONTEXT_PREFIX,
 } from "./sync.ts";
+export {
+  PublicFixtureMatch,
+  PublicTournament,
+  PulledTournament,
+  TournamentDraw,
+  TournamentFields,
+  TournamentFormat,
+  type TournamentRecord,
+  TournamentSaved,
+  TournamentShareState,
+  TournamentStatus,
+  TournamentsPage,
+  TournamentUpload,
+} from "./tournaments.ts";

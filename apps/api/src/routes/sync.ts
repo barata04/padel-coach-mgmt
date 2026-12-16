@@ -1,5 +1,6 @@
 // Sync routes (ADR-004; S3 §2–3): uploads of players and matches, and the idempotent event push.
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { metrics } from "@opentelemetry/api";
 import {
   ApiError,
   DEVICE_ID_HEADER,
@@ -168,6 +169,18 @@ const postTakeover = createRoute({
 });
 
 export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
+  // ADR-010 sync metrics (S4 §3.5). Created here, after telemetry has started.
+  const meter = metrics.getMeter("padel-api/sync");
+  const batchSize = meter.createHistogram("padel.sync.batch.events", {
+    description: "Events per uploaded batch",
+    unit: "{event}",
+    advice: { explicitBucketBoundaries: [1, 2, 5, 10, 20, 50, 100, 200] },
+  });
+  const ingested = meter.createCounter("padel.sync.events", {
+    description: "Uploaded events, by outcome (accepted or rejected)",
+    unit: "{event}",
+  });
+
   const app = new OpenAPIHono<Vars>({
     defaultHook: (result, c) => {
       if (!result.success)
@@ -272,8 +285,13 @@ export function syncRoutes(deps: { db: Db; auth: Auth; env: Env }) {
           message: "Resend from the expected position",
           expectedClientSeq: r.expectedClientSeq,
         });
-      default:
+      default: {
+        batchSize.record(body.events.length);
+        const byStatus = new Map<string, number>();
+        for (const e of r.results) byStatus.set(e.status, (byStatus.get(e.status) ?? 0) + 1);
+        for (const [status, n] of byStatus) ingested.add(n, { status });
         return c.json({ results: [...r.results] }, 200);
+      }
     }
   });
 

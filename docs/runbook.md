@@ -41,14 +41,31 @@ You need the accounts in `docs/specs/S4-deploy.md` §5.
    - Create a read-only Object Storage key: secrets `WALG_READ_ACCESS_KEY` and `WALG_READ_SECRET_KEY` (`backup-verify` Environment). Add `WALG_LIBSODIUM_KEY` there too.
    - Set the variables `WALG_S3_PREFIX`, `WALG_S3_ENDPOINT` (`https://hel1.your-objectstorage.com`) and `WALG_S3_REGION` (`hel1`).
    - Run `backup-verify` once, after the first nightly backup.
+10. **Observability and alerts (S4b).**
+    - Create a Grafana Cloud stack (free tier) in an EU region. Note its URL, numeric id and the Synthetic Monitoring API URL shown under Testing & synthetics → Config.
+    - Create a service account (Admin) with a token: secret `GRAFANA_AUTH`. Create the Synthetic Monitoring access token: `GRAFANA_SM_TOKEN`. Create an access policy token with the Frontend Observability scopes: `GRAFANA_CLOUD_TOKEN`.
+    - Create a Telegram bot with BotFather, add it to a chat, and get the chat id: secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+    - Set `enable_observability = true` with `grafana_url`, `grafana_stack_id` and `grafana_sm_url` in `terraform.tfvars`, and merge. The alerts, the uptime check, the dashboard and the Faro app are created by the apply.
+    - From the stack's OpenTelemetry page, add `OTEL_EXPORTER=otlphttp/grafana`, `GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_USER` and `GRAFANA_OTLP_TOKEN` to the secrets, and `FARO_URL` from `tofu output -raw faro_url`. The next deploy starts sending.
+    - Check: stop the API (`docker compose -f /srv/app/compose.prod.yaml stop api`); a Telegram alert arrives within 5 minutes, and a resolution after `start api`. In the browser console on the app, `faro.api.pushError(new Error("faro test"))` shows up under Frontend Observability.
+11. **Magic links (S4b).**
+    - Set `enable_email = true` and merge. The apply verifies the domain in SES with DKIM, SPF and DMARC records on Cloudflare.
+    - In the SES console (eu-central-1), request production access (SES starts in a sandbox that only sends to verified addresses).
+    - Add `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` from the `ses_*` outputs to the secrets. After the next deploy, "Email me a link" appears on the sign-in screen.
 
 ## 2. Everyday
 - **Deploy:** merge to `main`. `ci`, then `release`, then the deploy runs, with signatures verified on the server.
 - **Rollback:** run `release` with `sha` set to an older commit. It skips the build and deploys that commit's images. Migrations only go forward, so every migration must still work with the previous release: expand first, and contract in a later release.
 - **What is running:** `ssh deploy@<host> status` prints the deployed commit.
+- **Telemetry:** dashboards and alerts are in the Grafana Cloud stack, folder "Padel Coach Mgmt". Alerts arrive on Telegram:
+  - **App down:** check `ssh deploy@<host> status`, then, as the admin user, `docker compose -f /srv/app/compose.prod.yaml ps` and `logs --tail 100 api proxy`.
+  - **5xx rate:** the API's logs carry a `trace_id`; open that trace in Grafana (Explore → Tempo) to see the failing query or route.
+  - **Disk above 80 %:** `df -h`; `docker system prune` frees old images. The database lives on the Volume (`/srv/pgdata`), which can be resized in the Hetzner console.
+  - **Backup missing:** see §3.
 - **Rotating a secret:** run `sops deploy/secrets/prod.env.sops`, open a pull request and merge it. The next deploy applies it.
 
 ## 3. Restore (point in time)
+- **When a backup is missing** (the "Backup missing" alert): run `sudo systemctl start padel-backup` and read `journalctl -u padel-backup`. A failure there usually means expired Object Storage credentials or a full Volume.
 1. Stop writes with `sudo docker compose -f /srv/app/compose.prod.yaml stop api proxy`.
 2. Move the old data aside: `sudo mv /srv/pgdata/postgres /srv/pgdata/postgres.broken && sudo mkdir /srv/pgdata/postgres`.
 3. Restore. With no target, recovery runs to the end of the archived WAL; set `recovery_target_time` to stop earlier.

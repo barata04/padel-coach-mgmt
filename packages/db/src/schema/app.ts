@@ -158,3 +158,17 @@ export const ownerSetupToken = pgTable("owner_setup_token", {
   tokenHash: text("token_hash").notNull(),
   expiresAt: ts("expires_at").notNull(),
 });
+
+/**
+ * Magic links emailed to the owner (S4 §3.6), for the per-address limit. Better Auth deletes a
+ * link's verification row when it is used, so the limit keeps its own record. Rows older than a
+ * day are pruned as new ones are written. No address is stored: only the owner gets links.
+ */
+export const magicLinkSend = pgTable(
+  "magic_link_send",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    sentAt: ts("sent_at").notNull().defaultNow(),
+  },
+  (t) => [index("magic_link_send_sent_at_idx").on(t.sentAt)],
+);

@@ -1,3 +1,4 @@
+export { AuthMethods } from "./auth.ts";
 export { MATCH_EXPORT_KIND, MatchExportV1 } from "./export.ts";
 export { HealthResponse } from "./health.ts";
 export {

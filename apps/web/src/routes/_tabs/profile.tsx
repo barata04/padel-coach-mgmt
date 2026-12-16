@@ -20,6 +20,11 @@ import { useSyncStore } from "@/stores/sync";
 
 export const Route = createFileRoute("/_tabs/profile")({
   component: Profile,
+  // After a magic-link sign-in (S4 §3.6): suggest a passkey for this device.
+  validateSearch: (search: Record<string, unknown>): { suggestPasskey?: boolean } =>
+    search.suggestPasskey === 1 || search.suggestPasskey === "1" || search.suggestPasskey === true
+      ? { suggestPasskey: true }
+      : {},
 });
 
 const THEMES: readonly Theme[] = ["light", "dark", "auto"];
@@ -28,6 +33,7 @@ function Profile() {
   const { t } = useTranslation();
   const session = authClient.useSession();
   const user = session.data?.user;
+  const { suggestPasskey } = Route.useSearch();
   const matches = useMatchList();
   const players = usePlayers();
   const points = useMemo(() => (matches ?? []).reduce((n, m) => n + m.facts.points, 0), [matches]);
@@ -89,7 +95,7 @@ function Profile() {
               {imp.status}
             </p>
           )}
-          {user && <Passkeys />}
+          {user && <Passkeys suggest={suggestPasskey === true} />}
         </ListCard>
       </Section>
 
@@ -235,7 +241,7 @@ function Switch({
 }
 
 /** The account's passkeys, and adding one on this device (S3c D8). */
-function Passkeys() {
+function Passkeys({ suggest }: { suggest: boolean }) {
   const { t, i18n } = useTranslation();
   const list = authClient.useListPasskeys();
   const [error, setError] = useState(false);
@@ -258,6 +264,11 @@ function Passkeys() {
           {t("profile.addPasskey")}
         </Button>
       </div>
+      {suggest && (
+        <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+          {t("profile.suggestPasskey")}
+        </p>
+      )}
       <ul className="flex flex-col gap-1 text-sm">
         {list.data?.map((p) => (
           <li key={p.id} className="flex items-center gap-2 text-muted-foreground">

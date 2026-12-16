@@ -25,6 +25,7 @@ export {
   getSetupToken,
   ping,
   putSetupToken,
+  tryRecordMagicLinkSend,
 } from "./owner.ts";
 export { type PlayerInput, type SaveResult, savePlayer } from "./players.ts";
 export {

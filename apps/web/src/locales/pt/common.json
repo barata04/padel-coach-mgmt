@@ -297,7 +297,13 @@
     "setupBody": "Introduza o código de configuração único que aparece no registo do servidor. É válido durante uma hora e cria a primeira chave de acesso do proprietário.",
     "tokenLabel": "Código de configuração",
     "setupButton": "Criar chave de acesso",
-    "setupFailed": "Esse código não é válido ou expirou. Reinicie o servidor para obter outro."
+    "setupFailed": "Esse código não é válido ou expirou. Reinicie o servidor para obter outro.",
+    "emailTitle": "Não tem a passkey consigo?",
+    "emailBody": "Enviamos uma ligação de entrada para o email da conta. Funciona uma vez, durante 10 minutos.",
+    "emailLabel": "Email",
+    "emailButton": "Enviar-me uma ligação",
+    "emailSent": "Se for o email da conta, a ligação está a caminho. Veja o seu email.",
+    "emailFailed": "Não foi possível pedir a ligação. Verifique a ligação à rede e tente de novo."
   },
   "upload": {
     "title_one": "Enviar {{count}} jogo deste dispositivo?",
@@ -409,7 +415,8 @@
     "devicePasskey": "Chave num só dispositivo",
     "added": "Adicionada a {{date}}",
     "addPasskeyFailed": "A chave não foi adicionada. Tente de novo.",
-    "signedOutHint": "Tudo funciona neste dispositivo. Inicie sessão para sincronizar."
+    "signedOutHint": "Tudo funciona neste dispositivo. Inicie sessão para sincronizar.",
+    "suggestPasskey": "Entrou com uma ligação por email. Adicione uma passkey neste dispositivo para entrar mais depressa da próxima vez."
   },
   "detail": {
     "sections": "Secções do jogo",

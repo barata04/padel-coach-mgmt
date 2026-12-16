@@ -2,7 +2,8 @@
 // It recreates the `padel_e2e` database, issues a fixed setup token, and adds one test-only
 // route, POST /api/e2e/sign-in, which signs in as the owner without a passkey, so parallel
 // tests don't share one passkey's signature counter. The real passkey flow has its own test,
-// which starts from POST /api/e2e/reset-owner (no passkeys, a fresh setup token).
+// which starts from POST /api/e2e/reset-owner (no passkeys, a fresh setup token). Magic links
+// are on, with a mailer that keeps the last link for GET /api/e2e/last-magic-link.
 import { serve } from "@hono/node-server";
 import { createDatabase, findUserByEmail, migrateDatabase } from "@padel-coach-mgmt/db";
 import { testUtils } from "better-auth/plugins";
@@ -11,6 +12,7 @@ import pg from "pg";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import type { Mail } from "./mailer.ts";
 import { issueSetupTokenIfNeeded } from "./setup-token.ts";
 
 const admin = process.env.TEST_DATABASE_URL ?? "postgres://padel:padel@localhost:5432/padel";
@@ -30,13 +32,18 @@ await migrateDatabase(database.db);
 const env: Env = {
   PORT: port,
   SHUTDOWN_DRAIN_SECONDS: 0,
+  SMTP_PORT: 587,
   DATABASE_URL: url.toString(),
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456",
   OWNER_EMAIL: "owner@e2e.test",
   APP_ORIGIN: process.env.APP_ORIGIN ?? "http://localhost:4173",
   OWNER_SETUP_TOKEN: "e2e-setup-token-0123456789abcdef",
 };
-const auth = createAuth(database.db, env, [testUtils()]);
+const sent: Mail[] = [];
+const auth = createAuth(database.db, env, {
+  extraPlugins: [testUtils()],
+  mailer: { send: async (m) => void sent.push(m) },
+});
 await issueSetupTokenIfNeeded(database.db, env);
 
 interface Helpers {
@@ -66,7 +73,11 @@ root.post("/api/e2e/reset-owner", async (ctx) => {
   await issueSetupTokenIfNeeded(database.db, env);
   return ctx.json({ ok: true });
 });
-root.route("/", createApp({ db: database.db, auth, env }));
+root.get("/api/e2e/last-magic-link", (ctx) => {
+  const last = sent.at(-1);
+  return ctx.json({ count: sent.length, url: last?.text.match(/https?:\/\/\S+/)?.[0] ?? null });
+});
+root.route("/", createApp({ db: database.db, auth, env, magicLinks: true }));
 
 serve({ fetch: root.fetch, port }, () => {
   console.log(JSON.stringify({ level: "info", msg: "e2e api listening", port }));

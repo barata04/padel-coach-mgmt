@@ -21,6 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp "$root/deploy/compose.prod.yaml" "$root/deploy/deploy.sh" "$app/"
+cp "$root/deploy/otel/collector.yaml" "$app/otel-collector.yaml"
 mkdir -p "$app/pgdata"
 cat >"$app/config.env" <<CONF
 APP_HOST=localhost
@@ -53,6 +54,19 @@ no_server_header() { ! grep -qi "^server:" <<<"$headers"; }
 check no_server_header
 check grep -q '"env":"production"' <<<"$(curl_ https://localhost/config.json)"
 check test "$(curl_ -o /dev/null -w '%{http_code}' https://localhost/api/auth/ok)" = 200
+check test "$(curl_ -o /dev/null -w '%{http_code}' https://localhost/api/auth-methods)" = 200
+# Telemetry: the API's spans reach the collector (its debug exporter logs them).
+traces_arrived() {
+  for _ in $(seq 1 40); do
+    (cd "$app" && docker compose -f compose.prod.yaml logs otel-collector 2>&1) |
+      grep -q '"msg":"Traces"' && return 0
+    curl_ -o /dev/null https://localhost/api/auth-methods || true
+    sleep 0.5
+  done
+  (cd "$app" && docker compose -f compose.prod.yaml logs --tail 15 otel-collector api) >&2
+  return 1
+}
+check traces_arrived
 
 echo "--- $(date +%T) rollout to $SHA2 while polling /api/auth/ok"
 failures=0

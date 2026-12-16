@@ -1,8 +1,11 @@
+import { httpInstrumentationMiddleware } from "@hono/otel";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { HealthResponse } from "@padel-coach-mgmt/contracts";
+import type { AuthMethods, HealthResponse } from "@padel-coach-mgmt/contracts";
 import { type Db, ping } from "@padel-coach-mgmt/db";
+import { routePath } from "hono/route";
 import { AUTH_BASE_PATH, type Auth } from "./auth.ts";
 import type { Env } from "./env.ts";
+import { log } from "./log.ts";
 import { syncRoutes } from "./routes/sync.ts";
 
 export interface AppDeps {
@@ -11,6 +14,8 @@ export interface AppDeps {
   readonly env: Env;
   /** True once the process is shutting down: readiness fails so the proxy stops routing here. */
   readonly draining?: () => boolean;
+  /** True when the server can send magic links (SMTP configured, S4 §3.6). */
+  readonly magicLinks?: boolean;
 }
 
 /**
@@ -19,6 +24,20 @@ export interface AppDeps {
  */
 export function createApp(deps?: AppDeps) {
   const app = new OpenAPIHono();
+
+  // A server span and the http.server.request.duration metric per API request (S4 §3.5).
+  // Health checks (/healthz, /readyz) stay out. The URL attribute has no query string: magic
+  // links carry their token there.
+  app.use(
+    "/api/*",
+    httpInstrumentationMiddleware({
+      serviceName: "padel-api",
+      // The handler's route (the last one matched), not this middleware's "/api/*".
+      spanNameFactory: (c) => `${c.req.method} ${routePath(c, -1)}`,
+      getRoute: (c) => routePath(c, -1),
+      getUrlFull: (c) => new URL(c.req.url).origin + c.req.path,
+    }),
+  );
 
   // Liveness: the process is up and serving HTTP.
   app.get("/healthz", (c) => c.json<HealthResponse>({ status: "ok" }));
@@ -36,6 +55,9 @@ export function createApp(deps?: AppDeps) {
   });
 
   if (deps) {
+    app.get("/api/auth-methods", (c) =>
+      c.json<AuthMethods>({ passkey: true, magicLink: deps.magicLinks ?? false }),
+    );
     app.on(["GET", "POST"], `${AUTH_BASE_PATH}/*`, (c) => deps.auth.handler(c.req.raw));
     app.route("/api", syncRoutes(deps));
   }
@@ -52,10 +74,8 @@ export function createApp(deps?: AppDeps) {
   });
 
   app.onError((err, c) => {
-    // No request bodies or personal data in logs.
-    console.error(
-      JSON.stringify({ level: "error", msg: "unhandled", path: c.req.path, err: err.name }),
-    );
+    // No request bodies or personal data in logs; the route pattern, not the path.
+    log("error", "unhandled", { route: routePath(c), err: err.name });
     return c.json({ code: "INTERNAL", message: "Internal error" }, 500);
   });
 

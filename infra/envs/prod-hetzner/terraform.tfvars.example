@@ -1,8 +1,17 @@
 # Copy to terraform.tfvars (non-secret values; commit it once filled in). Secrets and the state
 # settings come from the environment: TF_VAR_objstore_access_key, TF_VAR_objstore_secret_key,
-# TF_VAR_state_bucket, TF_VAR_state_kms_key, HCLOUD_TOKEN, CLOUDFLARE_API_TOKEN.
+# TF_VAR_state_bucket, TF_VAR_state_kms_key, HCLOUD_TOKEN, CLOUDFLARE_API_TOKEN, and for S4b
+# TF_VAR_grafana_auth, TF_VAR_grafana_sm_token, TF_VAR_grafana_cloud_token,
+# TF_VAR_telegram_bot_token, TF_VAR_telegram_chat_id.
 app_host              = "padel.example.com"
 cloudflare_zone_id    = "0123456789abcdef0123456789abcdef"
 admin_ssh_public_key  = "ssh-ed25519 AAAA... owner"
 deploy_ssh_public_key = "ssh-ed25519 AAAA... release-workflow"
 backup_bucket         = "padel-coach-mgmt-walg-example"
+
+# S4b, once the accounts exist (runbook §1).
+enable_observability = false
+grafana_url          = "https://example.grafana.net"
+grafana_stack_id     = 123456
+grafana_sm_url       = "https://synthetic-monitoring-api-eu-west-2.grafana.net"
+enable_email         = false

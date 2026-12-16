@@ -38,6 +38,10 @@ services:
     environment:
       APP_ORIGIN: https://${APP_HOST:?}
       SHUTDOWN_DRAIN_SECONDS: "4"
+      # Telemetry to the collector (S4 §3.5); the release sha is the service version.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_VERSION: ${RELEASE_SHA:-unknown}
+      APP_ENV: ${APP_ENV:-production}
     stop_grace_period: 15s
     # Checked every second while starting, so deploys and rollouts don't wait 30 s per container.
     healthcheck:
@@ -63,6 +67,8 @@ services:
     env_file: [secrets.env]
     environment:
       PGHOST: /var/run/postgresql
+      # backup-push reports each successful backup as a metric (S4 §3.5 alerts).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     command: >-
       postgres -c wal_level=replica -c archive_mode=on -c archive_command='archive-wal %p'
       -c archive_timeout=300 -c max_wal_size=1GB
@@ -74,6 +80,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+
+  # Telemetry (S4 §3.5, D13): OTLP from the API and backups, plus host and Postgres metrics,
+  # forwarded to Grafana Cloud. Its config is put by the release workflow next to this file.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    env_file: [secrets.env]
+    environment:
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${APP_ENV:-production}
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - /:/hostfs:ro
+    mem_limit: 256m
 
 volumes:
   caddy-data:

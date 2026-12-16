@@ -9,6 +9,7 @@ import { MatchRow } from "@/components/matches/MatchRow";
 import { Button } from "@/components/ui/button";
 import type { MatchStatus } from "@/domain/match";
 import { sameDay } from "@/domain/stats";
+import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { type MatchListItem, useMatchList } from "@/hooks/useMatchList";
 import { addDays, dayKey, fromDayKey, shortDate, startOfDay, weekdayShort } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,7 @@ function Matches() {
   const { filter = "all", day, q = "" } = search;
   const navigate = useNavigate({ from: Route.fullPath });
   const matches = useMatchList();
+  const followed = (matches ?? []).filter((m) => m.status === "live" && m.elsewhere);
   const today = useMemo(() => startOfDay(new Date()), []);
   const days = useMemo(() => [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(today, n)), [today]);
   const set = (patch: Partial<MatchesSearch>) => {
@@ -83,6 +85,9 @@ function Matches() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col">
+      {followed.map((m) => (
+        <FollowLive key={m.match.id} matchId={m.match.id} />
+      ))}
       <header className="flex flex-col gap-3 border-b bg-card px-4 pt-4 pb-3 xl:border-0 xl:bg-transparent xl:px-8 xl:pt-7">
         <div className="flex items-center gap-2">
           <PageTitle className="flex-1">{t("matches.title")}</PageTitle>
@@ -176,4 +181,10 @@ function Matches() {
       </div>
     </div>
   );
+}
+
+/** Keeps a match scored on another device moving in the list (S5 §2: the owner's stream). */
+function FollowLive({ matchId }: { matchId: string }) {
+  useLeaseWatch(matchId, "watching");
+  return null;
 }

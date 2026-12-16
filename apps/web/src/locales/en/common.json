@@ -471,5 +471,54 @@
     "CLUB_STANDARD": "Golden point · super tiebreak",
     "MINI_SETS": "Sets to 4",
     "SINGLE_SET": "One set to 6"
+  },
+  "share": {
+    "title": "Share live",
+    "description": "Anyone with the link can follow the score live, without an account. The overlay link adds the score to a livestream (OBS browser source).",
+    "switch": "Share this match",
+    "link": "Public link",
+    "copy": "Copy link",
+    "shareSheet": "Share",
+    "public": "The pairs' names become public to anyone with the link. Nothing else from the profiles is shown.",
+    "overlay": "Livestream overlay",
+    "overlayLink": "Overlay link",
+    "copyOverlay": "Copy overlay link",
+    "layout": "Layout",
+    "layouts": {
+      "bug": "Corner box",
+      "bar": "Lower-third bar"
+    },
+    "position": "Position",
+    "positions": {
+      "tl": "Top left",
+      "tr": "Top right",
+      "bl": "Bottom left",
+      "br": "Bottom right"
+    },
+    "theme": "Theme",
+    "language": "Language",
+    "showSets": "Show finished sets",
+    "copied": "Copied.",
+    "confirmOff": "Stop sharing? Links already shared will stop working.",
+    "turnOff": "Stop sharing",
+    "error": {
+      "offline": "Sharing needs the internet. Try again when you're online.",
+      "signin": "Sign in to share matches.",
+      "notSynced": "This match hasn't reached the server yet. Wait for it to sync, then try again.",
+      "failed": "Sharing didn't work. Try again."
+    }
+  },
+  "broadcast": {
+    "pageTitle": "Live score · Padel Coach Mgmt",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "score": "Score",
+    "live": "Live",
+    "final": "Final",
+    "scheduled": "Not started",
+    "startsAt": "Starts at {{time}}",
+    "lastUpdate": "Last update {{time}}",
+    "revoked": "This live link was turned off by the organiser.",
+    "missing": "This live link doesn't exist or was turned off."
   }
 }

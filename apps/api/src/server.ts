@@ -3,6 +3,7 @@ import { createDatabase } from "@padel-coach-mgmt/db";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadEnv } from "./env.ts";
+import { createLiveHub } from "./live/hub.ts";
 import { log } from "./log.ts";
 import { createSmtpMailer } from "./mailer.ts";
 import { issueSetupTokenIfNeeded } from "./setup-token.ts";
@@ -18,6 +19,11 @@ const telemetry = startTelemetry({
 const database = createDatabase(env.DATABASE_URL);
 const mailer = createSmtpMailer(env);
 const auth = createAuth(database.db, env, { mailer });
+const live = createLiveHub(env.DATABASE_URL, {
+  maxStreams: env.LIVE_MAX_STREAMS,
+  maxPerClient: env.LIVE_MAX_PER_IP,
+});
+await live.start();
 
 const setupToken = await issueSetupTokenIfNeeded(database.db, env);
 if (setupToken) {
@@ -34,6 +40,7 @@ const server = serve(
       env,
       draining: () => draining,
       magicLinks: mailer !== null,
+      live,
     }).fetch,
     port: env.PORT,
   },
@@ -51,6 +58,8 @@ async function shutdown(signal: string) {
   draining = true;
   log("info", "shutting down", { signal, drainSeconds: env.SHUTDOWN_DRAIN_SECONDS });
   await new Promise((r) => setTimeout(r, env.SHUTDOWN_DRAIN_SECONDS * 1000));
+  // Open streams would keep the server from closing: end them; clients reconnect elsewhere.
+  await live.close();
   server.close(async (err) => {
     await database.close();
     await telemetry.shutdown();

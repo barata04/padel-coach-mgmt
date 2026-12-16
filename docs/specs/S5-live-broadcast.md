@@ -109,3 +109,20 @@ Already settled, and not reopened here:
 5. The scoring device learns about a takeover through the stream within 2 s, with the 30 s check still working when the stream is down.
 6. The metrics in §2 are in the S4b dashboard; no personal data reaches logs or public payloads.
 7. `pnpm check` and the e2e suite pass in CI; the migration is generated and committed.
+
+## 8. Decisions made while building S5 (Claude, for the owner, 2026-12-16)
+The owner delegated these on 2026-12-16; they are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Where share state lives | **On the server only.** The Share panel reads and sets it with `GET` / `PUT /api/matches/:id/share`; it isn't copied into Dexie or pulled like other match fields (§2 said "pulled by other devices"). A share link only works online anyway, and keeping it out of the local log avoids a second sync path. The panel says so when offline or when the match hasn't reached the server yet. |
+| B2 | One listener, three channels | The per-instance listener (`application_name = padel-live-listener`) also listens on **`match_shares`**: turning sharing off sends a NOTIFY in the same transaction, so open public streams end at once instead of on their next event. |
+| B3 | Who counts as a client for the limits | `CF-Connecting-IP` when present, else one shared "direct" bucket. The firewall only lets Cloudflare reach port 443 (S4a), and the proxy overwrites the header with the client address it resolved through `trusted_proxies`, so a client can't set it; in development everything shares the one bucket. Counts live in memory per instance and are never logged. |
+| B4 | A refused owner stream | EventSource doesn't retry a 404, and a match that hasn't reached the server yet gives one. The web app **reopens the owner's stream with backoff** (1 s, doubling to 30 s) when the browser gives up. |
+| B5 | Public pages don't run the app shell | `/live/*` renders without sync, persistent storage or the "upload local matches" prompt, so a viewer's browser never touches the owner's IndexedDB or account. |
+| B6 | Public strings | The public page's strings live under `broadcast.*` in the PT and EN catalogues, read with `getFixedT` in the browser's language (D9). The overlay carries its own ten words in PT and EN in plain TypeScript, to stay inside its budget (3.1 kB gzipped). |
+| B7 | Serving the overlay | `/overlay/:shareId` is rewritten to `overlay.html` by the web image's Caddyfile (no-cache, `X-Robots-Tag: noindex`), and by a small Vite plugin in dev and preview. The service worker neither precaches nor falls back for it. `/live/*` also gets `X-Robots-Tag: noindex`. |
+| B8 | The second preview in e2e | Vite 8 refuses a second preview of the same project; the second (:4174) runs `vite preview --bypass-lock` on the same build. Both API instances run the e2e server; the second (`E2E_SECOND=1`) skips the database reset. |
+| B9 | e2e coverage per viewport | The live specs run on one viewport each (the public page and overlay on phone, the takeover on laptop): the stream logic doesn't depend on the viewport, and the public page's layout is covered by axe there. The "viewer offline" case is covered by an e2e with the scorer offline (the points arrive in order once it's back) and by the API tests of `Last-Event-ID` replay across pages and a killed listener; the overlay's "Reconnecting" after 30 s by its unit tests. |
+| B10 | Dashboard | Four panels join the S4b dashboard: open streams by kind, messages per second, events replayed per reconnect (p95) and listener reconnects. No new alert: a stuck listener shows up as replays, and the API alerts already cover errors. |
+| B11 | Sync timer race (found by the 150 ms debounce) | A pass that ended with events still pending used to replace the short "new event" timer with the 30 s fallback, so a point scored during a pass could wait 30 s. The sync loop now keeps whichever timer fires first, and the outbox signature lists pending event keys rather than a count. This also fixed a long-standing flake in the profiles e2e under load. |

@@ -15,7 +15,7 @@ run("magic links", () => {
     [api, off] = await Promise.all([startTestApi({ magicLinks: true }), startTestApi()]);
   });
   afterAll(async () => {
-    await Promise.all([api?.t.drop(), off?.t.drop()]);
+    await Promise.all([api?.close(), off?.close()]);
   });
 
   const ask = (target: TestApi, email: string) =>

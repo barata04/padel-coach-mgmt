@@ -4,7 +4,7 @@ import { createFileRoute, Link, Navigate, useRouter } from "@tanstack/react-rout
 import { ArrowLeftIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MatchMenu } from "@/components/scoring/MatchMenu";
+import { type DialogName, MatchMenu } from "@/components/scoring/MatchMenu";
 import { PointButtons } from "@/components/scoring/PointButtons";
 import { ChangeEndsPrompt, ReceiverPicker, ServerChoicePrompt } from "@/components/scoring/Prompts";
 import { Scoreboard } from "@/components/scoring/Scoreboard";
@@ -59,7 +59,7 @@ function ScoreMatch() {
   const [receiver, setReceiver] = useState<PlayerRef | null>(null);
   const [flash, setFlash] = useState<{ team: Team; key: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dialog, setDialog] = useState<"end" | "settings" | "help" | null>(null);
+  const [dialog, setDialog] = useState<DialogName>(null);
   const [now, setNow] = useState(() => Date.now());
 
   // Read-only: another device scores it, or refused points wait for review (ADR-004, S3 D5).
@@ -253,6 +253,7 @@ function ScoreMatch() {
           middle={<SyncStatus compact />}
           end={
             <MatchMenu
+              matchId={matchId}
               open={menuOpen}
               onOpenChange={setMenuOpen}
               live={live}

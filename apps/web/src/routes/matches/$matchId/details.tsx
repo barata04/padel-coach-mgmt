@@ -8,17 +8,20 @@ import {
   MonitorSmartphoneIcon,
   PencilIcon,
   PlayIcon,
+  RadioIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip, initialsOf, ListCard, PairBar } from "@/components/courtside/bits";
 import { DeleteMatchButton } from "@/components/DeleteMatchButton";
+import { ShareLiveDialog } from "@/components/live/ShareLiveDialog";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/db";
 import { exportMatch } from "@/db/repo";
 import { presetOf, setText } from "@/domain/format";
 import { type Description, describeMatch, type PointLog, pointLog } from "@/domain/insights";
+import { useLeaseWatch } from "@/hooks/useLeaseWatch";
 import { type MatchView, useMatch } from "@/hooks/useMatch";
 import { shortDate, timeOf } from "@/lib/dates";
 import { downloadJson } from "@/lib/download";
@@ -36,6 +39,8 @@ function MatchDetail() {
   const { matchId } = Route.useParams();
   const view = useMatch(matchId);
   const [tab, setTab] = useState<Tab>("summary");
+  // A match scored on another device moves here as it's scored (S5 §2: the owner's stream).
+  useLeaseWatch(matchId, view?.status === "live" && !view.scoredHere ? "watching" : "off");
   const log = useMemo(
     () => (view ? pointLog(view.match.format, view.replayed.state.engine.log) : null),
     [view],
@@ -405,8 +410,10 @@ function Actions({ view }: { view: MatchView }) {
   const { match, status } = view;
   const matchId = match.id;
   const readOnly = !view.scoredHere;
+  const [sharing, setSharing] = useState(false);
   return (
     <div className="mt-2 flex flex-wrap gap-2">
+      <ShareLiveDialog matchId={matchId} open={sharing} onOpenChange={setSharing} />
       {view.rejected > 0 && (
         <Link to="/matches/$matchId/review" params={{ matchId }} className="w-full">
           <Chip
@@ -444,6 +451,12 @@ function Actions({ view }: { view: MatchView }) {
           <Link to="/matches/$matchId" params={{ matchId }}>
             {t(readOnly ? "home.view" : "home.continue")}
           </Link>
+        </Button>
+      )}
+      {status !== "finished" && (
+        <Button size="touch" variant="outline" onClick={() => setSharing(true)}>
+          <RadioIcon />
+          {t("share.title")}
         </Button>
       )}
       <Button

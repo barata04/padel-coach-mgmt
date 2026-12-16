@@ -471,5 +471,54 @@
     "CLUB_STANDARD": "Ponto de ouro · super tiebreak",
     "MINI_SETS": "Sets a 4",
     "SINGLE_SET": "Um set a 6"
+  },
+  "share": {
+    "title": "Partilhar em direto",
+    "description": "Quem tiver a ligação pode seguir o resultado em direto, sem conta. A ligação de overlay põe o resultado numa transmissão (fonte de navegador do OBS).",
+    "switch": "Partilhar este jogo",
+    "link": "Ligação pública",
+    "copy": "Copiar ligação",
+    "shareSheet": "Partilhar",
+    "public": "Os nomes das duplas ficam públicos para quem tiver a ligação. Nada mais dos perfis é mostrado.",
+    "overlay": "Overlay para transmissão",
+    "overlayLink": "Ligação do overlay",
+    "copyOverlay": "Copiar ligação do overlay",
+    "layout": "Formato",
+    "layouts": {
+      "bug": "Caixa no canto",
+      "bar": "Barra inferior"
+    },
+    "position": "Posição",
+    "positions": {
+      "tl": "Em cima à esquerda",
+      "tr": "Em cima à direita",
+      "bl": "Em baixo à esquerda",
+      "br": "Em baixo à direita"
+    },
+    "theme": "Tema",
+    "language": "Língua",
+    "showSets": "Mostrar sets terminados",
+    "copied": "Copiado.",
+    "confirmOff": "Deixar de partilhar? As ligações já partilhadas deixam de funcionar.",
+    "turnOff": "Deixar de partilhar",
+    "error": {
+      "offline": "Partilhar precisa de internet. Tente de novo quando estiver online.",
+      "signin": "Entre na conta para partilhar jogos.",
+      "notSynced": "Este jogo ainda não chegou ao servidor. Espere que sincronize e tente de novo.",
+      "failed": "Não foi possível partilhar. Tente de novo."
+    }
+  },
+  "broadcast": {
+    "pageTitle": "Resultado em direto · Padel Coach Mgmt",
+    "connecting": "A ligar…",
+    "reconnecting": "A voltar a ligar…",
+    "score": "Resultado",
+    "live": "Em direto",
+    "final": "Final",
+    "scheduled": "Ainda não começou",
+    "startsAt": "Começa às {{time}}",
+    "lastUpdate": "Última atualização {{time}}",
+    "revoked": "O organizador desligou esta ligação em direto.",
+    "missing": "Esta ligação em direto não existe ou foi desligada."
   }
 }

@@ -2,6 +2,17 @@ export { AuthMethods } from "./auth.ts";
 export { MATCH_EXPORT_KIND, MatchExportV1 } from "./export.ts";
 export { HealthResponse } from "./health.ts";
 export {
+  LeaseNotice,
+  LiveMessage,
+  type LiveMeta,
+  LivePressure,
+  LiveSet,
+  LiveSnapshot,
+  liveSnapshot,
+  ShareRequest,
+  ShareState,
+} from "./live.ts";
+export {
   DeuceMode,
   DOMINANT_HANDS,
   DominantHand,

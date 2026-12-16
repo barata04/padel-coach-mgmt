@@ -48,7 +48,7 @@ run("observability of a sync batch", () => {
     api = await startTestApi();
   });
   afterAll(async () => {
-    await api?.t.drop();
+    await api?.close();
     trace.disable();
     metrics.disable();
     context.disable();

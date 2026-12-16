@@ -24,6 +24,14 @@ export interface Lease {
   readonly epoch: number;
 }
 
+/**
+ * Signals a lease change to the owner's open streams (S5 D6), in the same transaction, so it is
+ * sent only if the change commits (ADR-007: a signal; the stream reads the lease itself).
+ */
+async function notifyLease(tx: Tx, matchId: string, lease: Lease): Promise<void> {
+  await tx.execute(sql`select pg_notify('match_leases', ${JSON.stringify({ matchId, ...lease })})`);
+}
+
 /** Marks a row as written by the current transaction, for pulls (S3b). */
 export const touched = sql`pg_current_xact_id()`;
 
@@ -94,6 +102,7 @@ export async function saveMatch(
       await tx
         .insert(matchScorerLease)
         .values({ matchId: m.id, deviceId, userId: ownerId, epoch: 1 });
+      await notifyLease(tx, m.id, { deviceId, epoch: 1 });
       return { kind: "created", lease: { deviceId, epoch: 1 } };
     }
 
@@ -179,6 +188,7 @@ export async function takeOver(
       .set({ deviceId, userId: ownerId, epoch, claimedAt: sql`now()` })
       .where(eq(matchScorerLease.matchId, matchId));
     await tx.update(matches).set({ changeXid: touched }).where(eq(matches.id, matchId));
+    await notifyLease(tx, matchId, { deviceId, epoch });
     return { kind: "ok", lease: { deviceId, epoch } };
   });
 }

@@ -15,6 +15,15 @@
 	@revalidate path / /index.html /sw.js /registerSW.js /manifest.webmanifest
 	header @revalidate Cache-Control "no-cache"
 
+	# The OBS overlay (S5 §4): its own small page, never cached.
+	@overlay path /overlay/* /overlay.html
+	header @overlay Cache-Control "no-cache"
+	header @overlay X-Robots-Tag "noindex, nofollow"
+	# Rewrites are mutually exclusive: the first that matches wins, so this comes before try_files.
+	rewrite /overlay/* /overlay.html?{query}
+	@public path /live/*
+	header @public X-Robots-Tag "noindex, nofollow"
+
 	try_files {path} /index.html
 	file_server
 }

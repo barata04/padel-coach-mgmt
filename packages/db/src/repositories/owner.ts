@@ -1,7 +1,7 @@
 // The owner account and its one-time setup token (S3 D2, D9).
-import { count, eq, sql } from "drizzle-orm";
+import { count, eq, gt, lt, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { ownerSetupToken } from "../schema/app.ts";
+import { magicLinkSend, ownerSetupToken } from "../schema/app.ts";
 import { passkey, user } from "../schema/auth.ts";
 
 export async function countUsers(db: Db): Promise<number> {
@@ -43,4 +43,29 @@ export async function countPasskeys(db: Db): Promise<number> {
 /** Readiness: the database answers. */
 export async function ping(db: Db): Promise<void> {
   await db.execute(sql`select 1`);
+}
+
+/** Serialises the check-and-record below across API instances. */
+const MAGIC_LINK_LOCK = 4_015_001;
+
+/**
+ * Records a magic-link email if fewer than `max` were sent in the last `windowMinutes`, in one
+ * transaction under an advisory lock, so concurrent requests on any instance can't exceed it.
+ * Returns false when the limit is reached (nothing is recorded, nothing should be sent).
+ */
+export async function tryRecordMagicLinkSend(
+  db: Db,
+  limit: { max: number; windowMinutes: number },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${MAGIC_LINK_LOCK})`);
+    await tx.delete(magicLinkSend).where(lt(magicLinkSend.sentAt, sql`now() - interval '1 day'`));
+    const [row] = await tx
+      .select({ n: count() })
+      .from(magicLinkSend)
+      .where(gt(magicLinkSend.sentAt, sql`now() - make_interval(mins => ${limit.windowMinutes})`));
+    if ((row?.n ?? 0) >= limit.max) return false;
+    await tx.insert(magicLinkSend).values({});
+    return true;
+  });
 }

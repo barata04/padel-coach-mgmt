@@ -45,6 +45,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S3c — UI refresh (Courtside) | `specs/S3c-ui-refresh.md` §6 (D1–D10); D1 and D7 amend S2 D4 | 2026-12-16 |
 | S3c — decisions while building (delegated to Claude) | `specs/S3c-ui-refresh.md` §8 (B1–B12) | 2026-12-16 |
 | S4a/S4b — Deploy (delegated to Claude) | `specs/S4-deploy.md` §6 (D1–D16); D11 adjusts ADR-010 retention within its "adjustable" clause | 2026-12-16 |
+| S4a — decisions while building (delegated to Claude) | `specs/S4-deploy.md` §8 (B1–B12) | 2026-12-16 |
 | S5 — Live broadcast (delegated to Claude) | `specs/S5-live-broadcast.md` §5 (D1–D12); D1 recorded as ADR-026 | 2026-12-16 |
 | S6 — Milestone analytics (delegated to Claude) | `specs/S6-milestone-analytics.md` §5 (D1–D12); D1 adds `PointAnnotated` to the domain model | 2026-12-16 |
 | S7 — AWS on-demand (delegated to Claude) | `specs/S7-aws-on-demand.md` §5 (D1–D12) | 2026-12-16 |

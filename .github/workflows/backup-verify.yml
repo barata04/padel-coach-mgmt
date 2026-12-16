@@ -1,0 +1,45 @@
+# Restore test of the production backups (S4 §3.3, D12; ADR-010 §6): monthly, on demand, and
+# after every release with a migration (started by release.yml). Restores into a throwaway
+# container on the runner with a read-only bucket key; uploads nothing.
+name: backup-verify
+
+on:
+  schedule:
+    - cron: "0 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: vars.WALG_S3_PREFIX != ''
+    runs-on: ubuntu-24.04
+    environment: backup-verify
+    steps:
+      - name: Image of the release running in production
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${{ github.repository }}/deployments?environment=production&per_page=1" -q '.[0].sha')
+          echo "ref=ghcr.io/${{ github.repository_owner }}/padel-coach-mgmt-postgres:$sha" >> "$GITHUB_OUTPUT"
+          echo "migrations=$(gh api "repos/${{ github.repository }}/contents/packages/db/migrations?ref=$sha" -q '[.[] | select(.name | endswith(".sql"))] | length')" >> "$GITHUB_OUTPUT"
+      - name: Restore the latest backup and check it
+        env:
+          WALG_S3_PREFIX: ${{ vars.WALG_S3_PREFIX }}
+          AWS_ENDPOINT: ${{ vars.WALG_S3_ENDPOINT }}
+          AWS_REGION: ${{ vars.WALG_S3_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.WALG_READ_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.WALG_READ_SECRET_KEY }}
+          WALG_LIBSODIUM_KEY: ${{ secrets.WALG_LIBSODIUM_KEY }}
+        run: |
+          docker run --rm --user postgres --entrypoint restore-verify \
+            -e WALG_S3_PREFIX -e AWS_ENDPOINT -e AWS_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            -e WALG_LIBSODIUM_KEY -e WALG_LIBSODIUM_KEY_TRANSFORM=hex -e AWS_S3_FORCE_PATH_STYLE=true \
+            -e PGDATA=/tmp/restore -e MIN_MIGRATIONS=${{ steps.image.outputs.migrations }} \
+            "${{ steps.image.outputs.ref }}"

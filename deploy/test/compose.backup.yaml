@@ -1,0 +1,53 @@
+# CI test of WAL-G archiving and restore against a local S3 server (S4 §4). Not used in production.
+name: padel-backup-test
+services:
+  # An S3-compatible server (versitygw, Apache-2.0) on a posix directory; the bucket is a folder.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    depends_on: { bucket: { condition: service_completed_successfully } }
+    command: ["posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY: walgtest
+      ROOT_SECRET_KEY: walgtest-secret
+    volumes: [s3data:/data]
+  bucket:
+    image: busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    command: ["mkdir", "-p", "/data/backups"]
+    volumes: [s3data:/data]
+  postgres:
+    image: ${POSTGRES_IMAGE:-padel-coach-mgmt-postgres:test}
+    depends_on: [s3]
+    command: >-
+      postgres -c wal_level=replica -c archive_mode=on
+      -c archive_command='archive-wal %p' -c archive_timeout=60
+    environment: &walg
+      POSTGRES_USER: padel
+      POSTGRES_PASSWORD: padel
+      POSTGRES_DB: padel
+      WALG_ENABLED: "1"
+      WALG_S3_PREFIX: s3://backups/pg
+      AWS_ACCESS_KEY_ID: walgtest
+      AWS_SECRET_ACCESS_KEY: walgtest-secret
+      AWS_ENDPOINT: http://s3:7070
+      AWS_REGION: us-east-1
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      # A throwaway test key (hex, 32 bytes); production's is in the SOPS file.
+      WALG_LIBSODIUM_KEY: 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+      WALG_LIBSODIUM_KEY_TRANSFORM: hex
+      PGHOST: /var/run/postgresql
+      PGUSER: padel
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U padel -d padel"]
+      interval: 2s
+      retries: 30
+  restore:
+    image: ${POSTGRES_IMAGE:-padel-coach-mgmt-postgres:test}
+    profiles: [restore]
+    user: postgres
+    entrypoint: ["restore-verify"]
+    environment:
+      <<: *walg
+      PGDATA: /tmp/restore
+      EXTRA_CHECK_SQL: select exists (select 1 from walg_probe where note = 'after-base-backup')
+volumes:
+  s3data:

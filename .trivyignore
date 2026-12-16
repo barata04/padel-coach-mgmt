@@ -1,0 +1,7 @@
+# Trivy reads this file from the working directory (the repository root in CI).
+# Each entry needs a reason and is reviewed when the component is upgraded.
+
+# WAL-G built from source at v3.0.10 (deploy/postgres/Dockerfile). Its module path has no /v3
+# suffix, so Go records a pseudo-version (v0.0.0-…) and Trivy matches this 2021 advisory, which
+# was fixed in WAL-G 1.1. Not applicable to 3.x.
+CVE-2021-38599

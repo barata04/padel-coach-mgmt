@@ -1,6 +1,6 @@
 import { HealthResponse } from "@padel-coach-mgmt/contracts";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app.ts";
+import { type AppDeps, createApp } from "./app.ts";
 
 describe("api without a database", () => {
   const app = createApp();
@@ -17,5 +17,18 @@ describe("api without a database", () => {
     const doc = (await res.json()) as { openapi: string; info: { title: string } };
     expect(doc.openapi).toBe("3.1.0");
     expect(doc.info.title).toBe("Padel Coach Mgmt API");
+  });
+});
+
+describe("shutdown drain (S4 §3.2)", () => {
+  it("fails readiness while draining, so the proxy routes to the new container", async () => {
+    let draining = false;
+    // Readiness answers before touching the database when draining; the rest is unused here.
+    const app = createApp({ draining: () => draining } as unknown as AppDeps);
+    draining = true;
+    const res = await app.request("/readyz");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: "draining" });
+    expect((await app.request("/healthz")).status).toBe(200);
   });
 });

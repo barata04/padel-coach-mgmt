@@ -1,0 +1,283 @@
+# Release (S4 §3.2, ADR-010 §4): after CI passes on main, build the four images for amd64 and
+# arm64, scan them, attach an SBOM, sign them keylessly, and deploy to production over SSH.
+# A manual run with `sha` redeploys that commit's existing images (rollback).
+name: release
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit whose images to deploy (rollback). Leave empty to release HEAD of main.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  meta:
+    name: what to release
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      build: ${{ steps.sha.outputs.build }}
+      apps: ${{ steps.content.outputs.apps }}
+      hashes: ${{ steps.content.outputs.hashes }}
+    steps:
+      - id: sha
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          if [ -n "$INPUT_SHA" ]; then
+            echo "$INPUT_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "sha must be a full commit sha"; exit 1; }
+            echo "sha=$INPUT_SHA" >> "$GITHUB_OUTPUT"; echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"; echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sha.outputs.build == 'true'
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.sha.outputs.build == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Each image is identified by a hash of its inputs and the ISO week (S4 §8 B11). An image
+      # whose inputs didn't change keeps its digest, so its container doesn't restart; the week
+      # makes every image rebuild weekly to pick up base-image security fixes.
+      - id: content
+        if: steps.sha.outputs.build == 'true'
+        run: |
+          week=$(date -u +%G-W%V)
+          common=$(git ls-tree HEAD | awk '$2 == "blob"')
+          inputs() {
+            case "$1" in
+              api) git rev-parse HEAD:apps/api HEAD:packages; echo "$common" ;;
+              web) git rev-parse HEAD:apps/web HEAD:packages; echo "$common" ;;
+              proxy) git rev-parse HEAD:deploy/proxy ;;
+              postgres) git rev-parse HEAD:deploy/postgres HEAD:.trivyignore ;;
+            esac
+          }
+          apps=(); hashes="{"
+          for app in api web proxy postgres; do
+            h=$( { echo "$week"; inputs "$app"; } | sha256sum | cut -c1-16)
+            hashes="$hashes\"$app\":\"c-$h\","
+            if docker buildx imagetools inspect "$REGISTRY/padel-coach-mgmt-$app:c-$h" >/dev/null 2>&1; then
+              echo "$app: unchanged (c-$h)"
+            else
+              echo "$app: build (c-$h)"; apps+=("\"$app\"")
+            fi
+          done
+          echo "hashes=${hashes%,}}" >> "$GITHUB_OUTPUT"
+          echo "apps=[$(IFS=,; echo "${apps[*]}")]" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.app }} (${{ matrix.arch }})
+    needs: meta
+    if: needs.meta.outputs.build == 'true' && needs.meta.outputs.apps != '[]'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        app: ${{ fromJSON(needs.meta.outputs.apps) }}
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ contains(fromJSON('["proxy", "postgres"]'), matrix.app) && format('deploy/{0}/Dockerfile', matrix.app) || format('apps/{0}/Dockerfile', matrix.app) }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REGISTRY }}/padel-coach-mgmt-${{ matrix.app }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-${{ matrix.arch }}
+      - name: Record the digest
+        run: |
+          mkdir -p digests
+          echo "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.app }}-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.app }}-${{ matrix.arch }}
+          path: digests/*
+          retention-days: 1
+
+  publish:
+    name: publish ${{ matrix.app }}
+    needs: [meta, build]
+    if: always() && needs.meta.outputs.build == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless cosign signing
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [api, web, proxy, postgres]
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/padel-coach-mgmt-${{ matrix.app }}
+      SHA: ${{ needs.meta.outputs.sha }}
+      CONTENT: ${{ fromJSON(needs.meta.outputs.hashes)[matrix.app] }}
+      BUILT: ${{ contains(fromJSON(needs.meta.outputs.apps), matrix.app) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.BUILT == 'true'
+        with:
+          pattern: digest-${{ matrix.app }}-*
+          merge-multiple: true
+          path: digests
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the manifest with the commit (new, or the unchanged image's)
+        id: manifest
+        run: |
+          if [ "$BUILT" = true ]; then
+            docker buildx imagetools create -t "$IMAGE:$CONTENT" -t "$IMAGE:$SHA" \
+              "$IMAGE@$(cat digests/${{ matrix.app }}-amd64)" "$IMAGE@$(cat digests/${{ matrix.app }}-arm64)"
+          else
+            docker buildx imagetools create -t "$IMAGE:$SHA" "$IMAGE:$CONTENT"
+          fi
+          digest=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        if: env.BUILT == 'true'
+        with:
+          install_args: trivy
+      - name: Trivy (fail on fixable HIGH/CRITICAL)
+        if: env.BUILT == 'true'
+        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$IMAGE@${{ steps.manifest.outputs.digest }}"
+      - name: SBOM (SPDX, Syft)
+        if: env.BUILT == 'true'
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.BUILT == 'true'
+      - name: Sign, and attest the SBOM (keyless, this workflow's identity)
+        if: env.BUILT == 'true'
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.manifest.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$REF"
+
+  deploy:
+    name: deploy to production
+    needs: [meta, publish]
+    # Runs after a build, or alone for a rollback; skipped until the owner configures production.
+    if: >-
+      always() && needs.meta.result == 'success' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped') &&
+      vars.PROD_SSH_HOST != ''
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://${{ vars.APP_HOST }}
+    permissions:
+      contents: read
+      actions: write # starts backup-verify after a migration
+    env:
+      SHA: ${{ needs.meta.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 2
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: sops age
+      - name: Decrypt the runtime secrets on the runner (S4 D8)
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          umask 077
+          sops decrypt --input-type dotenv --output-type dotenv deploy/secrets/prod.env.sops > "$RUNNER_TEMP/secrets.env"
+      - name: SSH setup
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 0700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 0600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Upload files and deploy
+        env:
+          HOST: deploy@${{ vars.PROD_SSH_HOST }}
+        run: |
+          ssh_() { ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$HOST" "$@"; }
+          ssh_ put deploy.sh < deploy/deploy.sh
+          ssh_ put compose.prod.yaml < deploy/compose.prod.yaml
+          ssh_ put secrets.env < "$RUNNER_TEMP/secrets.env"
+          rm -f "$RUNNER_TEMP/secrets.env"
+          ssh_ deploy "$SHA"
+      - name: Smoke check
+        env:
+          URL: https://${{ vars.APP_HOST }}
+        run: |
+          for path in /healthz /; do
+            for i in $(seq 1 20); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$URL$path") && [ "$code" = 200 ] && break
+              sleep 3
+            done
+            echo "$path $code"; test "$code" = 200
+          done
+      - name: Restore test after a migration (S4 D12)
+        if: needs.meta.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -q '^packages/db/migrations/'; then
+            gh workflow run backup-verify.yml --ref main
+          fi

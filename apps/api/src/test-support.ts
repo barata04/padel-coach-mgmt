@@ -11,6 +11,7 @@ export const OWNER = "owner@example.test";
 
 export const testEnv = (url: string): Env => ({
   PORT: 0,
+  SHUTDOWN_DRAIN_SECONDS: 0,
   DATABASE_URL: url,
   BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
   OWNER_EMAIL: OWNER,

@@ -1,0 +1,79 @@
+# Production stack on the Hetzner VPS (S4 §2, ADR-009). Deployed by deploy.sh, never edited on the
+# server. Image references come from .env (written by deploy.sh, pinned by digest); secrets come
+# from secrets.env (decrypted from deploy/secrets/prod.env.sops by the release workflow, S4 D8).
+name: padel
+services:
+  proxy:
+    image: ${PROXY_IMAGE:?}
+    restart: unless-stopped
+    ports: ["443:8443"]
+    env_file: [secrets.env]
+    environment:
+      APP_HOST: ${APP_HOST:?}
+      TLS_MODE: ${TLS_MODE:-cloudflare}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
+    volumes:
+      - caddy-data:/data
+    depends_on: [web, api]
+    # Checked every second while starting, so deploys and rollouts don't wait 30 s per container.
+    healthcheck:
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    image: ${WEB_IMAGE:?}
+    restart: unless-stopped
+    # Checked every second while starting, so deploys and rollouts don't wait 30 s per container.
+    healthcheck:
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+
+  # No container_name and no published ports: docker-rollout starts a second copy during deploys.
+  api:
+    image: ${API_IMAGE:?}
+    restart: unless-stopped
+    env_file: [secrets.env]
+    environment:
+      APP_ORIGIN: https://${APP_HOST:?}
+      SHUTDOWN_DRAIN_SECONDS: "4"
+    stop_grace_period: 15s
+    # Checked every second while starting, so deploys and rollouts don't wait 30 s per container.
+    healthcheck:
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # One-off: `docker compose run --rm migrate`, before the API rolls (ADR-010 §2).
+  migrate:
+    image: ${API_IMAGE:?}
+    profiles: [tools]
+    env_file: [secrets.env]
+    command: ["node", "dist/migrate.mjs"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: ${POSTGRES_IMAGE:?}
+    restart: unless-stopped
+    shm_size: 256mb
+    env_file: [secrets.env]
+    environment:
+      PGHOST: /var/run/postgresql
+    command: >-
+      postgres -c wal_level=replica -c archive_mode=on -c archive_command='archive-wal %p'
+      -c archive_timeout=300 -c max_wal_size=1GB
+    volumes:
+      - ${PGDATA_DIR:-/srv/pgdata}:/var/lib/postgresql
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  caddy-data:

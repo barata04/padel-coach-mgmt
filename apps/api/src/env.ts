@@ -12,6 +12,11 @@ export const Env = z.object({
   APP_ORIGIN: z.url(),
   /** Optional fixed setup token, for development and tests. Random otherwise. */
   OWNER_SETUP_TOKEN: z.string().min(24).optional(),
+  /**
+   * Seconds to keep serving after SIGTERM while readiness fails, so the proxy's health checks
+   * move traffic to the new container before this one closes (zero-downtime rollouts, S4 §3.2).
+   */
+  SHUTDOWN_DRAIN_SECONDS: z.coerce.number().min(0).max(60).default(0),
 });
 export type Env = z.infer<typeof Env>;
 

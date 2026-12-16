@@ -1,0 +1,8 @@
+# SOPS rules (ADR-010 §5, S4 D8). Two age recipients: the owner's key and the release workflow's
+# key (GitHub secret SOPS_AGE_KEY in the production Environment). Replace the placeholders with
+# the real public keys before creating deploy/secrets/prod.env.sops (docs/runbook.md).
+creation_rules:
+  - path_regex: deploy/secrets/.*\.sops$
+    age: >-
+      age1ownerpublickeyplaceholder000000000000000000000000000000000,
+      age1deploypublickeyplaceholder00000000000000000000000000000000

@@ -19,3 +19,12 @@ wal-g backup-list --detail --json | jq -r --arg c "$cutoff" \
   while read -r name; do wal-g backup-mark -i "$name"; done
 wal-g delete retain FULL 14 --confirm
 echo "{\"level\":\"info\",\"msg\":\"backup done\",\"backup\":\"$latest\"}"
+
+# Report the success to the collector (S4 §3.5): the "no backup in 26 hours" alert reads this
+# gauge. A failed report doesn't fail the backup; the alert then fires, which is the safe side.
+if [ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]; then
+  now=$(date -u +%s)
+  curl -fsS -m 10 -H 'content-type: application/json' "$OTEL_EXPORTER_OTLP_ENDPOINT/v1/metrics" \
+    -d "{\"resourceMetrics\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"padel-backup\"}}]},\"scopeMetrics\":[{\"metrics\":[{\"name\":\"padel.backup.last_success\",\"unit\":\"s\",\"gauge\":{\"dataPoints\":[{\"asDouble\":$now,\"timeUnixNano\":\"${now}000000000\"}]}}]}]}]}" \
+    >/dev/null || echo '{"level":"warn","msg":"backup metric not sent"}'
+fi

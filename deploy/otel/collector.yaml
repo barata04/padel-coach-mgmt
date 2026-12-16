@@ -1,0 +1,101 @@
+# The OpenTelemetry collector on the VPS (S4 §3.5, D13). The API and the backup script send
+# OTLP/HTTP here; the collector adds host and Postgres metrics and forwards everything to
+# Grafana Cloud's OTLP gateway. Without GRAFANA_OTLP_ENDPOINT (CI, before the owner sets it up)
+# it exports to the debug exporter only (OTEL_EXPORTER unset), so the stack still starts;
+# production sets OTEL_EXPORTER=otlphttp/grafana.
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  basicauth/grafana:
+    client_auth:
+      username: ${env:GRAFANA_OTLP_USER}
+      password: ${env:GRAFANA_OTLP_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  hostmetrics:
+    collection_interval: 60s
+    root_path: /hostfs
+    scrapers:
+      cpu: {}
+      load: {}
+      memory: {}
+      network: {}
+      filesystem:
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+        exclude_fs_types:
+          fs_types:
+            [
+              autofs,
+              binfmt_misc,
+              cgroup2,
+              devpts,
+              devtmpfs,
+              nsfs,
+              overlay,
+              proc,
+              sysfs,
+              tmpfs,
+              tracefs,
+            ]
+          match_type: strict
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: ${env:POSTGRES_USER}
+    password: ${env:POSTGRES_PASSWORD}
+    databases: [padel]
+    collection_interval: 60s
+    tls:
+      insecure: true
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+  # The API doesn't trace health checks; this keeps any that slip through out of the free tier.
+  filter/health:
+    error_mode: ignore
+    traces:
+      span:
+        - IsMatch(attributes["url.path"], "^/(api/)?(healthz|readyz)$")
+  resourcedetection:
+    detectors: [env, system]
+    system:
+      hostname_sources: [os]
+  batch: {}
+
+exporters:
+  otlphttp/grafana:
+    endpoint: ${env:GRAFANA_OTLP_ENDPOINT:-http://localhost:1}
+    auth:
+      authenticator: basicauth/grafana
+  debug:
+    verbosity: basic
+
+service:
+  extensions: [health_check, basicauth/grafana]
+  telemetry:
+    logs:
+      encoding: json
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/health, resourcedetection, batch]
+      exporters:
+        - ${env:OTEL_EXPORTER:-debug}
+    metrics:
+      receivers: [otlp, hostmetrics, postgresql]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters:
+        - ${env:OTEL_EXPORTER:-debug}
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters:
+        - ${env:OTEL_EXPORTER:-debug}

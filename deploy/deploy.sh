@@ -1,7 +1,7 @@
 #!/bin/sh
 # The only command the deploy user may run (S4 D7): its SSH key is restricted with
 # command="/srv/app/deploy.sh", so the requested command arrives in SSH_ORIGINAL_COMMAND.
-#   put <compose.prod.yaml|secrets.env|deploy.sh>   file content on stdin
+#   put <compose.prod.yaml|otel-collector.yaml|secrets.env|deploy.sh>   file content on stdin
 #   deploy <commit sha>                              verify, pull, migrate, roll out
 #   status                                           print the deployed sha
 set -eu
@@ -28,12 +28,17 @@ cmd=${1:-}
 case "$cmd" in
 put)
   case "${2:-}" in
-  compose.prod.yaml | secrets.env | deploy.sh) ;;
+  compose.prod.yaml | otel-collector.yaml | secrets.env | deploy.sh) ;;
   *) log error "refused file" "\"file\":\"${2:-}\"" && exit 2 ;;
   esac
   tmp=$(mktemp "$APP_DIR/.put.XXXXXX")
   cat >"$tmp"
-  if [ "$2" = deploy.sh ]; then chmod 0755 "$tmp"; else chmod 0600 "$tmp"; fi
+  case "$2" in
+  deploy.sh) chmod 0755 "$tmp" ;;
+  # Read by the collector's own user inside its container; it holds no secrets.
+  otel-collector.yaml) chmod 0644 "$tmp" ;;
+  *) chmod 0600 "$tmp" ;;
+  esac
   mv "$tmp" "$2"
   log info "file updated" "\"file\":\"$2\""
   ;;
@@ -50,6 +55,7 @@ deploy)
   # Resolve and verify each image: a signature from this repository's release workflow on main.
   new=$(mktemp)
   cat config.env >"$new"
+  echo "RELEASE_SHA=$sha" >>"$new"
   for app in api web proxy postgres; do
     ref="$REGISTRY/padel-coach-mgmt-$app:$sha"
     if [ "${DEPLOY_INSECURE_SKIP_VERIFY:-0}" = 1 ]; then
@@ -70,7 +76,7 @@ deploy)
   mv "$new" .env
 
   if [ "${DEPLOY_SKIP_PULL:-0}" != 1 ]; then compose pull --quiet || rollback pull; fi
-  compose up -d --wait postgres || rollback postgres
+  compose up -d --wait postgres otel-collector || rollback postgres
   compose run --rm migrate || rollback migrate
   old_api=$(grep '^API_IMAGE=' .env.prev 2>/dev/null || true)
   new_api=$(grep '^API_IMAGE=' .env)

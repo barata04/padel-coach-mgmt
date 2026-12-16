@@ -259,6 +259,7 @@ jobs:
           ssh_() { ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$HOST" "$@"; }
           ssh_ put deploy.sh < deploy/deploy.sh
           ssh_ put compose.prod.yaml < deploy/compose.prod.yaml
+          ssh_ put otel-collector.yaml < deploy/otel/collector.yaml
           ssh_ put secrets.env < "$RUNNER_TEMP/secrets.env"
           rm -f "$RUNNER_TEMP/secrets.env"
           ssh_ deploy "$SHA"

@@ -32,9 +32,9 @@ describe("advantage deuce, one set to 2 games, with L2 tags", () => {
 
   it("gives the match summary alone, for live views (S10 D5)", () => {
     expect(matchSummary(f, l.events)).toEqual(matchReport(f, l.events).match);
-    // Mid-match: only the points so far.
+    // Mid-match: only the points so far (the log starts with MatchStarted, then 2 points).
     const partial = matchSummary(f, l.events.slice(0, 3));
-    expect(partial).toMatchObject({ ended: false, points: 3, score: { A: 0, B: 0 } });
+    expect(partial).toMatchObject({ ended: false, points: 2, score: { A: 0, B: 0 } });
   });
 
   it("counts serve, holds and breaks", () => {

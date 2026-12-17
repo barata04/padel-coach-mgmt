@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endedSets, matchReport, setSummary } from "../src/index.ts";
+import { endedSets, matchReport, matchSummary, setSummary } from "../src/index.ts";
 import { format, Log } from "./fixtures.ts";
 
 describe("advantage deuce, one set to 2 games, with L2 tags", () => {
@@ -28,6 +28,13 @@ describe("advantage deuce, one set to 2 games, with L2 tags", () => {
     expect(set?.pairs.B.pointsWon).toBe(5);
     expect(report.match).toMatchObject({ scope: "match", score: { A: 1, B: 0 }, ended: true });
     expect(set?.durationMinutes).toBe(12);
+  });
+
+  it("gives the match summary alone, for live views (S10 D5)", () => {
+    expect(matchSummary(f, l.events)).toEqual(matchReport(f, l.events).match);
+    // Mid-match: only the points so far.
+    const partial = matchSummary(f, l.events.slice(0, 3));
+    expect(partial).toMatchObject({ ended: false, points: 3, score: { A: 0, B: 0 } });
   });
 
   it("counts serve, holds and breaks", () => {

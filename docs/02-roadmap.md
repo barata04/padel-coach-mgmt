@@ -1,6 +1,6 @@
 # 02 — Roadmap (vertical slices)
 
-> Status: **v0.3** (2026-12-16). Architecture decisions ADR-001…026 are all Accepted (ADR-026 by delegation). Every slice has a spec.
+> Status: **v0.4** (2026-12-17). Architecture decisions ADR-001…027 are all Accepted (ADR-026 by delegation). S0–S9b are merged; S10 is ready.
 > Each slice is small, demoable and fully finished (tests, CI, docs) before the next one starts. A slice is only "done" when its *Done when* column is true **and** CI is green on `main`.
 
 | Slice | Deliverable | Done when | Spec |
@@ -19,7 +19,9 @@
 | **S8a — Tournaments: groups & knockout** ✅ merged 2026-12-16 | Groups, round robin, knockout, standings, bracket, public tournament view | A club tournament run end-to-end | `specs/S8-tournaments.md` (§6 S8a) |
 | **S8b — Americano & Mexicano** ✅ merged 2026-12-16 | Rotating partners, `points_race` scoring, leaderboard | An 8-player Americano and Mexicano run end-to-end | `specs/S8-tournaments.md` (§6 S8b) |
 | **S9a — Coach mode** ✅ merged 2026-12-16 | L3 capture (shot, zone), derived receiver, court SVG heatmaps, serve & return stats | L3 scoring and tag mode work; heatmaps match fixtures | `specs/S9-deep-analytics.md` (§6 S9a) |
-| **S9b — Across matches** | Player and pair pages, trends, head-to-head, merging guests | Player, team and head-to-head pages correct within the on-device budget | `specs/S9-deep-analytics.md` (§6 S9b) |
+| **S9b — Across matches** ✅ merged 2026-12-16 | Player and pair pages, trends, head-to-head, merging guests | Player, team and head-to-head pages correct within the on-device budget | `specs/S9-deep-analytics.md` (§6 S9b) |
+| **S10a — Venue display (TV)** | Match TV and tournament court board, live pair stats in the snapshot, "Show on TV" | A TV runs a whole match and a tournament board without a reload; its stats equal the Stats tab | `specs/S10-venue-display.md` (§7 S10a) |
+| **S10b — Second-device stats** | A stats taker records L2/L3 tags on a second device while another device scores | Both devices work offline and the combined stats are correct (ADR-027) | `specs/S10-venue-display.md` (§7 S10b) |
 
 Note: deploying for real (S4) moved ahead of live broadcast (S5), because the overlay needs a public URL, and early deploys catch infrastructure issues sooner.
 

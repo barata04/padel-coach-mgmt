@@ -172,6 +172,7 @@ run("tournaments (S8a)", () => {
       status: "live",
       winner: null,
       liveShareId: expect.any(String),
+      serverTeam: "A", // for the TV court board (S10a)
     });
 
     // A pulled match carries its fixture.

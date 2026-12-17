@@ -121,3 +121,10 @@ The run summary has the URL and the command that prints the setup token from Clo
 **Load test.** With `loadtest: true`, k6 (built with the xk6-sse extension) runs `loadtest/live.js`: 20 scorers sync points to their own shared matches while 1,000 viewers watch. The run summary shows the p95 time from tap to viewer (an upper bound: sync p95 plus delivery p95) and any gaps in the event ids. The thresholds follow S5's 2 seconds. While a load test runs, the per-client stream limit is raised, because one runner opens every viewer.
 
 **Cost.** About $0.12 an hour while up: the ALB, 3 small Fargate tasks, `db.t4g.micro`, and public IPv4 addresses. Nothing when down except Route 53 queries. Re-check at the first real run (S7 D12).
+
+## 7. Venue TV (S10a)
+1. Share the match or the tournament in the app, open **Show on TV**, choose the language, theme, stats or courts per screen, and copy the TV link.
+2. On the TV, open the link in its browser, a kiosk stick, or a laptop or phone cast to the TV, and make it full screen. The TV needs no account; turning sharing off stops it.
+3. The page asks the browser to keep the screen on (Screen Wake Lock). Where the browser can't, turn off the TV's and the stick's sleep and screensaver, and its auto power-off.
+4. Nothing else needs touching. The TV reconnects by itself, reloads itself within about 5 minutes of a release, and shifts its content a few pixels every 10 minutes against burn-in.
+

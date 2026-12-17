@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { ShowOnTv } from "./ShowOnTv";
 
 type Problem = "offline" | "signin" | "notSynced" | "failed";
 
@@ -267,6 +268,7 @@ export function ShareLiveDialog({
                 </Button>
               </div>
             </fieldset>
+            <ShowOnTv kind="match" shareId={shareId} />
             {copied && (
               <p role="status" className="text-sm">
                 {t("share.copied")}

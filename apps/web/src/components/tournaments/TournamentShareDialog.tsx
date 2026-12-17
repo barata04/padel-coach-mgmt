@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ShowOnTv } from "@/components/live/ShowOnTv";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -118,6 +119,7 @@ export function TournamentShareDialog({
                 {t("share.copied")}
               </p>
             )}
+            <ShowOnTv kind="tournament" shareId={shareId} />
           </div>
         )}
       </DialogContent>

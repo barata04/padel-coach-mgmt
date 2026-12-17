@@ -29,3 +29,12 @@ export interface Conn {
   readonly offline: boolean;
   readonly reconnecting: boolean;
 }
+
+/** After this long without a connection the TV says "Reconnecting" (as the overlay, S5 §4). */
+export const RECONNECTING_AFTER_MS = 30_000;
+
+/** The connection as shown: offline since a moment (or online), seen at `now`. */
+export const connAt = (offlineSince: number | null, now: number): Conn => ({
+  offline: offlineSince !== null,
+  reconnecting: offlineSince !== null && now - offlineSince >= RECONNECTING_AFTER_MS,
+});

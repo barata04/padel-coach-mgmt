@@ -4,15 +4,12 @@
 import "./display.css";
 import type { LiveSnapshot, PublicTournament } from "@padel-coach-mgmt/contracts";
 import { boardModel, FINISHED_STAYS_MS, renderBoard } from "./board.ts";
-import { el } from "./dom.ts";
+import { connAt, el } from "./dom.ts";
 import { renderMatch } from "./match.ts";
 import { parseTvOptions } from "./options.ts";
 import { qrBlock } from "./qr.ts";
 import { keepAwake, shiftAt, watchReleases } from "./tv.ts";
 import { TV_WORDS } from "./words.ts";
-
-/** After this long without a connection the TV says "Reconnecting" (as the overlay, S5 §4). */
-export const RECONNECTING_AFTER_MS = 30_000;
 
 function start() {
   const root = document.getElementById("tv");
@@ -40,10 +37,7 @@ function start() {
     const now = Date.now();
     const [x, y] = shiftAt(now);
     root.style.transform = `translate(${x}px, ${y}px)`;
-    const conn = {
-      offline: offlineSince !== null,
-      reconnecting: offlineSince !== null && now - offlineSince >= RECONNECTING_AFTER_MS,
-    };
+    const conn = connAt(offlineSince, now);
     if (match) renderMatch(root, match, o, w, conn, qr);
     if (tournament) {
       const recent = new Set(

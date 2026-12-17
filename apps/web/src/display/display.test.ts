@@ -4,6 +4,7 @@ import { CLUB_STANDARD } from "@padel-coach-mgmt/scoring-engine";
 import { createDraw, createSocialDraw, type Draw } from "@padel-coach-mgmt/tournaments";
 import { describe, expect, it } from "vitest";
 import { boardModel, PAGE_MS, renderBoard } from "./board";
+import { connAt, RECONNECTING_AFTER_MS } from "./dom";
 import { atChangeOfEnds, renderMatch, statRows } from "./match";
 import { parseTvOptions, tvUrl } from "./options";
 import { entryScript, SHIFT_MS, shiftAt } from "./tv";
@@ -258,6 +259,26 @@ describe("court board (U2)", () => {
 });
 
 describe("TV behaviour (D9)", () => {
+  it("shows a lost connection at once, and says Reconnecting after 30 s", () => {
+    expect(connAt(null, 5)).toEqual({ offline: false, reconnecting: false });
+    expect(connAt(1000, 1000 + RECONNECTING_AFTER_MS - 1)).toEqual({
+      offline: true,
+      reconnecting: false,
+    });
+    expect(connAt(1000, 1000 + RECONNECTING_AFTER_MS).reconnecting).toBe(true);
+    const root = document.createElement("div");
+    renderBoard(
+      root,
+      { name: "Open", courts: [], next: [], tables: [], champion: null },
+      parseTvOptions(""),
+      w,
+      connAt(0, RECONNECTING_AFTER_MS),
+      0,
+      null,
+    );
+    expect(root.querySelector("[data-testid=offline]")?.textContent).toBe("Reconnecting");
+  });
+
   it("shifts the content a few pixels every 10 minutes, round a square", () => {
     expect(shiftAt(0)).toEqual([0, 0]);
     expect(shiftAt(SHIFT_MS)).toEqual([6, 0]);

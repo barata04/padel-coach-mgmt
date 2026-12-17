@@ -842,5 +842,20 @@
     "pointsWonN": "Pontos ganhos",
     "pressureWon": "Pontos de pressão ganhos",
     "noMeetings": "Ainda não jogaram um contra o outro."
+  },
+  "tv": {
+    "title": "Mostrar na TV",
+    "hint": {
+      "match": "Abra esta ligação no navegador da TV para mostrar o resultado em ecrã inteiro.",
+      "tournament": "Abra esta ligação no navegador da TV para mostrar todos os campos, os próximos jogos e a classificação."
+    },
+    "courts": "Campos por ecrã",
+    "stats": "Mostrar estatísticas do jogo",
+    "qrOnTv": "Código QR na TV para seguir no telemóvel",
+    "link": "Ligação da TV",
+    "copy": "Copiar a ligação da TV",
+    "open": "Abrir a vista da TV",
+    "qr": "Código QR da ligação da TV",
+    "copied": "Ligação da TV copiada"
   }
 }

@@ -842,5 +842,20 @@
     "pointsWonN": "Points won",
     "pressureWon": "Pressure points won",
     "noMeetings": "They haven't played each other yet."
+  },
+  "tv": {
+    "title": "Show on TV",
+    "hint": {
+      "match": "Open this link in the TV's browser to show the score full screen.",
+      "tournament": "Open this link in the TV's browser to show every court, what's next and the standings."
+    },
+    "courts": "Courts per screen",
+    "stats": "Show match stats",
+    "qrOnTv": "QR code on the TV to follow on a phone",
+    "link": "TV link",
+    "copy": "Copy the TV link",
+    "open": "Open the TV view",
+    "qr": "QR code of the TV link",
+    "copied": "TV link copied"
   }
 }

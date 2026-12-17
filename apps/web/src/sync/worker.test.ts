@@ -17,6 +17,7 @@ import {
 import type { ApiCall } from "./api";
 import { FakeServer } from "./fake-server";
 import { checkLease, takeOver } from "./lease";
+import { applyLease } from "./pull";
 import { outboxCounts, outboxSignature, syncOnce } from "./worker";
 
 let db: AppDB;
@@ -341,6 +342,24 @@ describe("sync worker (ADR-004)", () => {
       await expect(scorePoint(db, m.id, "A")).rejects.toBeInstanceOf(MatchReadOnly);
       await syncOnce(db, server.api);
       expect(serverIds(m.id)).toHaveLength(6);
+    });
+
+    it("ignores a lease older than the one it took over, as from a pull already under way", async () => {
+      const m = await newMatch(2);
+      await syncOnce(db, server.api);
+      await syncOnce(other, server.api);
+      expect(await takeOver(other, server.api, m.id)).toBe("ok");
+      await scorePoint(other, m.id, "B"); // pending on the new scorer
+      // A pull that started before the takeover lands after it, with the old scorer's lease.
+      await applyLease(
+        other,
+        m.id,
+        { deviceId: await deviceId(db), epoch: 1 },
+        await deviceId(other),
+      );
+      expect(await other.matches.get(m.id)).toMatchObject({ leaseLost: false, leaseEpoch: 2 });
+      expect(await outboxCounts(other)).toEqual({ pending: 1, rejected: 0 });
+      await scorePoint(other, m.id, "A"); // still the scorer
     });
 
     it("learns of a takeover on its next push when it has not checked the lease", async () => {

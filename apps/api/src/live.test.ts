@@ -157,6 +157,40 @@ run("live broadcast (S5)", () => {
     expect((await api.app.request(`/api/live/${shareId}/stream`)).status).toBe(404);
   });
 
+  it("adds the live pair stats, with shots once a point is tagged (S10 D5, D6)", async () => {
+    const m = await newMatch(api);
+    const shareId = await m.share();
+    const read = async () =>
+      (await (await api.app.request(`/api/live/${shareId}`)).json()) as Record<string, unknown>;
+    expect(await read()).not.toHaveProperty("stats");
+    await m.start();
+    const won = uid("pt");
+    await m.push([{ type: "PointPlayed", id: won, winner: "A" }]);
+    await m.points("AB");
+    const live = (await read()).stats;
+    expect(live).toEqual({
+      pointsWon: { A: 2, B: 1 },
+      servicePoints: { A: 3, B: 0 },
+      servicePointsWon: { A: 2, B: 0 },
+      breakPoints: { A: 0, B: 0 },
+      breakPointsWon: { A: 0, B: 0 },
+      longestRun: { A: 2, B: 1 },
+      shots: null,
+    });
+    await m.push([
+      {
+        type: "PointAnnotated",
+        id: uid("tag"),
+        targetEventId: won,
+        outcome: "winner",
+        byPlayer: "A2",
+      },
+    ]);
+    const tagged = (await read()).stats as { shots: unknown };
+    expect(tagged.shots).toEqual({ winners: { A: 1, B: 0 }, errors: { A: 0, B: 0 } });
+    expect(JSON.stringify(tagged)).not.toMatch(/A2|byPlayer/);
+  });
+
   it("adds each ended set's pair-level numbers, and drops them on an undo (S6 D9)", async () => {
     const m = await newMatch(api);
     const shareId = await m.share();

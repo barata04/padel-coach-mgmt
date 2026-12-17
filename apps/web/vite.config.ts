@@ -9,14 +9,17 @@ import { VitePWA } from "vite-plugin-pwa";
 // production. API_ORIGIN overrides where it runs (e2e uses its own port).
 const apiProxy = { "/api": { target: process.env.API_ORIGIN ?? "http://localhost:3000" } };
 
-/** /overlay/:shareId serves overlay.html, as the web image's Caddyfile does (S5 §4). */
+/**
+ * /overlay/:shareId serves overlay.html (S5 §4) and /tv/… serves display.html (S10a), as the web
+ * image's Caddyfile does.
+ */
 const overlayRoute = (): Plugin => {
   const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
     const url = req.url ?? "";
-    if (url.startsWith("/overlay/")) {
-      const q = url.indexOf("?");
-      req.url = `/overlay.html${q >= 0 ? url.slice(q) : ""}`;
-    }
+    const q = url.indexOf("?");
+    const query = q >= 0 ? url.slice(q) : "";
+    if (url.startsWith("/overlay/")) req.url = `/overlay.html${query}`;
+    else if (url.startsWith("/tv/")) req.url = `/display.html${query}`;
     next();
   };
   return {
@@ -33,6 +36,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         overlay: fileURLToPath(new URL("./overlay.html", import.meta.url)),
+        display: fileURLToPath(new URL("./display.html", import.meta.url)),
       },
     },
   },
@@ -50,9 +54,10 @@ export default defineConfig({
       registerType: "prompt",
       // Never answer an API request from the service worker (ADR-025).
       workbox: {
-        // The overlay never comes from the service worker (S5 D3): OBS must load fresh code.
-        navigateFallbackDenylist: [/^\/api\//, /^\/overlay/],
-        globIgnores: ["overlay.html", "assets/overlay-*"],
+        // The overlay and the TV never come from the service worker (S5 D3, S10 D2): they must
+        // load fresh code.
+        navigateFallbackDenylist: [/^\/api\//, /^\/overlay/, /^\/tv\//],
+        globIgnores: ["overlay.html", "assets/overlay-*", "display.html", "assets/display-*"],
         // Fonts too, so the first offline match looks right (S3c D6).
         globPatterns: ["**/*.{js,css,html,woff2}"],
       },

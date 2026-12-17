@@ -61,6 +61,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S9a — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §7 (B1–B10); B1 states the receiver rule | 2026-12-16 |
 | S9b — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §8 (E1–E8); E1 adds `mergedInto` to players | 2026-12-16 |
 | S10a/S10b — Venue display & second-device stats | `specs/S10-venue-display.md` §6 (D1–D12), all as recommended; S10b per ADR-027 | 2026-12-17 |
+| S10a — decisions while building (Claude, for the owner) | `specs/S10-venue-display.md` §8 (B1–B10); B6 adds `uqr` (MIT) | 2026-12-17 |
 
 ## Template
 

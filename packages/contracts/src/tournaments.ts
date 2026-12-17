@@ -149,6 +149,8 @@ export const PublicFixtureMatch = z.object({
   /** The current game while live: 0 15 30 40 AD, or tie-break numbers. */
   points: z.object({ A: z.string(), B: z.string() }).nullable(),
   liveShareId: z.string().nullable(),
+  /** Who serves while live, for the TV court board (S10a); absent from servers before S10. */
+  serverTeam: z.enum(["A", "B"]).nullable().optional(),
 });
 export type PublicFixtureMatch = z.infer<typeof PublicFixtureMatch>;
 

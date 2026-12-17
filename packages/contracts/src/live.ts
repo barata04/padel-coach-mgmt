@@ -20,6 +20,21 @@ export const LiveSet = z.object({
 });
 export type LiveSetStats = NonNullable<z.infer<typeof LiveSet>["stats"]>;
 
+/**
+ * The match so far in pair-level numbers, for venue displays (S10 D5, D6): never per player.
+ * `shots` only when some point is tagged (L2 or L3); errors include double faults.
+ */
+export const LiveStats = z.object({
+  pointsWon: TeamNum,
+  servicePoints: TeamNum,
+  servicePointsWon: TeamNum,
+  breakPoints: TeamNum,
+  breakPointsWon: TeamNum,
+  longestRun: TeamNum,
+  shots: z.object({ winners: TeamNum, errors: TeamNum }).nullable(),
+});
+export type LiveStats = z.infer<typeof LiveStats>;
+
 export const LivePressure = z.object({
   /** The biggest thing on the next point, as the scorer's status line shows it. */
   kind: z.enum(["match", "set", "break"]).nullable(),
@@ -54,6 +69,8 @@ export const LiveSnapshot = z.object({
   lastSeq: z.number().int().min(0),
   /** When the last event reached the server; null before the first. */
   updatedAt: z.string().nullable(),
+  /** The live pair stats (S10 D5); absent from servers before S10. */
+  stats: LiveStats.optional(),
 });
 export type LiveSnapshot = z.infer<typeof LiveSnapshot>;
 
@@ -84,6 +101,8 @@ export interface LiveMeta {
   readonly updatedAt: string | null;
   /** Each ended set's pair-level numbers, by set index (S6 D9). */
   readonly setStats?: readonly (LiveSetStats | null | undefined)[];
+  /** The match's live pair stats (S10 D5). */
+  readonly stats?: LiveStats;
 }
 
 function pressureOf(state: MatchState): z.infer<typeof LivePressure> {
@@ -146,5 +165,6 @@ export function liveSnapshot(state: MatchState, meta: LiveMeta): LiveSnapshot {
     scheduledAt: meta.scheduledAt,
     lastSeq: meta.lastSeq,
     updatedAt: meta.updatedAt,
+    ...(meta.stats ? { stats: meta.stats } : {}),
   };
 }

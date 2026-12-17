@@ -104,3 +104,20 @@ The owner accepted each recommendation as written.
 2. Both logs reach the server in order and are never merged; a scorer's undo hides a tagged point's tags without rejecting them.
 3. The combined stats are the same on both devices, the TV and the server, whatever order the logs arrive in.
 4. `pnpm check` and the e2e suite pass in CI.
+
+## 8. Decisions made while building S10a (Claude, for the owner, 2026-12-17)
+The owner asked Claude to build S10a on 2026-12-17; these are open to review in the pull request.
+
+| # | Topic | Decision |
+|---|---|---|
+| B1 | Computing live stats | Each public snapshot's stats come from `matchSummary` in `packages/analytics` over the events the stream has read, so the TV and the Stats tab use the same code. This replays the match on every event, per open stream. That is cheap at club scale (a few hundred events); it gets a cache if the S7 load test shows otherwise. Winners include aces; errors are forced and unforced errors plus double faults. |
+| B2 | Stats are opt-in | The stats strip shows only with `stats=1`; "Show on TV" has the switch. A TV without it shows the score alone. |
+| B3 | Change of ends | Derived from the snapshot alone: a live match at 0-0 after an odd number of games in the set, outside tie-breaks. The stats fill the screen until the next point is played. |
+| B4 | The court board's data | The TV derives the board with the public page's tournament model (`publicView`) from the existing tournament stream; no new endpoint. Public fixtures gain an optional `serverTeam` for the serving dot. Courts are ordered by court name. **Up next** lists up to 6 fixtures that are ready to play and have no match yet, by time and then round. With no live court, the board shows the standings, or the leaderboard for an Americano or Mexicano; a knockout has no table, so it shows "No matches on court right now" and up next. |
+| B5 | Finished matches on the board | A match the TV saw finish stays for 2 minutes (D7). Matches already finished when the TV opened aren't shown. |
+| B6 | QR codes | `uqr` 0.1.3 (MIT, no dependencies; D8). Always dark on white, whatever the theme, so phones read it. On the TV it opens the public page (`/live/…` or `/t/…`); `qr=0` hides it. In the app, "Show on TV" shows the TV link's QR code, for a phone or tablet that casts to the TV. |
+| B7 | Releases and burn-in | Every 5 minutes the TV compares the entry script the server serves with its own, and reloads after 10 s without an update. Burn-in: the content moves round a 6 px square, one step every 10 minutes. |
+| B8 | Size budget | The build check now counts each entry's shared chunks too. The TV is 16.5 kB gzipped (budget 40 kB); the overlay is 3.7 kB (25 kB). |
+| B9 | Tests on TV browsers | Playwright has no old-Chromium build, so the TV e2e runs at 1920×1080 in the bundled Chromium, on one project, as S5's live specs do (B9). Offline emulation doesn't cut an open stream, so "Reconnecting" is unit-tested, as the overlay's is. Done-when 1 (a real TV for a whole match) stays the owner's check. |
+| B10 | Keeping TVs on | Screen Wake Lock where the browser has it; otherwise the kiosk setup in `runbook.md` §7. |
+

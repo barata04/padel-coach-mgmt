@@ -21,6 +21,11 @@
 	header @overlay X-Robots-Tag "noindex, nofollow"
 	# Rewrites are mutually exclusive: the first that matches wins, so this comes before try_files.
 	rewrite /overlay/* /overlay.html?{query}
+	# The venue TV (S10a): its own small page, never cached, as the overlay.
+	@tv path /tv/* /display.html
+	header @tv Cache-Control "no-cache"
+	header @tv X-Robots-Tag "noindex, nofollow"
+	rewrite /tv/* /display.html?{query}
 	@public path /live/* /t/*
 	header @public X-Robots-Tag "noindex, nofollow"
 

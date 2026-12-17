@@ -1,0 +1,404 @@
+/* The venue TV (S10a): fills the screen at any size, readable from about 5 m (S10 D9). One rem
+   is about 2.1% of the screen's height, so the layout is the same from 720p to 4K. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+
+:root {
+  --lime: #c8f03c;
+  --on-lime: #0b1220;
+  --bg: #0b1220;
+  --card: #141d2e;
+  --raised: #1f2a3f;
+  --text: #f4f5f7;
+  --muted: #b4bccb;
+  --red: #ff8a80;
+  font-size: min(1.2vw, 2.1vh);
+}
+.light {
+  --bg: #f4f6f9;
+  --card: #ffffff;
+  --raised: #e3e8ef;
+  --text: #0b1220;
+  --muted: #4b5565;
+  --red: #b3261e;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter Variable", system-ui, sans-serif;
+}
+#tv {
+  height: 100%;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+main {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 2.5rem 3rem;
+}
+.dot {
+  display: inline-block;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  flex: none;
+}
+.dot.on {
+  background: var(--lime);
+}
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--red);
+}
+.conn i {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* Match TV */
+.tv-match {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 1fr auto;
+  gap: 2rem 3rem;
+}
+.tv-match .score {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2rem;
+}
+.tv-match .row {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  background: var(--card);
+  border-radius: 2rem;
+  padding: 1.5rem 2.5rem;
+}
+.tv-match .name {
+  flex: 1;
+  min-width: 0;
+  font-size: 4.5rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-match .sets {
+  display: flex;
+  gap: 1rem;
+}
+.tv-match .set {
+  font-size: 3.5rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tv-match .set.won {
+  color: var(--text);
+  font-weight: 700;
+}
+.tv-match .games {
+  font-family: "Space Grotesk Variable", sans-serif;
+  font-size: 7rem;
+  font-weight: 700;
+  min-width: 6rem;
+  text-align: center;
+}
+.tv-match .points {
+  font-family: "Space Grotesk Variable", sans-serif;
+  font-size: 7rem;
+  font-weight: 700;
+  min-width: 11rem;
+  text-align: center;
+  background: var(--lime);
+  color: var(--on-lime);
+  border-radius: 1.5rem;
+  padding: 0 1rem;
+}
+.tv-match .foot {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  font-size: 2.6rem;
+  font-weight: 600;
+}
+.tv-match .badge {
+  background: var(--lime);
+  color: var(--on-lime);
+  border-radius: 1rem;
+  padding: 0.3rem 1.2rem;
+}
+
+/* Stats: a strip beside the score, or full screen at a change of ends (S10 D6). */
+.stats-strip,
+.stats-panel {
+  border-collapse: collapse;
+  background: var(--card);
+  border-radius: 2rem;
+  font-size: 2.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.stats-strip {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+}
+.stats-panel {
+  position: absolute;
+  inset: 4rem 6rem;
+  font-size: 3.2rem;
+}
+.stats-strip caption,
+.stats-panel caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 1rem 0;
+}
+.stats-panel caption {
+  font-size: 4rem;
+  padding: 0 0 2rem;
+}
+.stats-strip th,
+.stats-strip td,
+.stats-panel th,
+.stats-panel td {
+  padding: 0.7rem 1.4rem;
+  text-align: right;
+}
+.stats-strip tbody th,
+.stats-panel tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tv-match:has(.stats-panel) {
+  background: var(--bg);
+}
+.tv-match:has(.stats-panel) .score,
+.tv-match:has(.stats-panel) .foot {
+  visibility: hidden;
+}
+
+/* QR code: dark modules on white, whatever the theme, so phones read it. */
+.qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+  color: var(--muted);
+}
+.qr-img {
+  width: 11rem;
+  height: 11rem;
+  background: #fff;
+  border-radius: 0.8rem;
+  padding: 0.4rem;
+}
+.qr-img svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tv-match .qr {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* Court board */
+.tv-board {
+  display: grid;
+  grid-template-columns: 1fr 26rem;
+  grid-template-rows: auto 1fr;
+  gap: 2rem 2.5rem;
+}
+.board-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 2rem;
+}
+.board-head h1 {
+  margin: 0;
+  font-family: "Space Grotesk Variable", sans-serif;
+  font-size: 3.6rem;
+}
+.board-main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.courts {
+  flex: 1;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+}
+.courts.n2,
+.courts.n3,
+.courts.n4 {
+  grid-template-columns: 1fr 1fr;
+}
+.courts.n5,
+.courts.n6 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.court {
+  background: var(--card);
+  border-radius: 1.6rem;
+  padding: 1.4rem 1.8rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.8rem;
+}
+.court.finished {
+  opacity: 0.85;
+}
+.court-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.court .row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 2.6rem;
+}
+.court .name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.court .row.won .name {
+  font-weight: 800;
+}
+.court .dot {
+  width: 1rem;
+  height: 1rem;
+}
+.court .sets {
+  display: flex;
+  gap: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.court .points {
+  min-width: 4.5rem;
+  text-align: center;
+  font-weight: 700;
+  background: var(--lime);
+  color: var(--on-lime);
+  border-radius: 0.6rem;
+}
+.page,
+.idle {
+  margin: 0;
+  font-size: 2rem;
+  color: var(--muted);
+}
+.champion {
+  margin: 0;
+  font-family: "Space Grotesk Variable", sans-serif;
+  font-size: 4rem;
+  font-weight: 700;
+  color: var(--lime);
+}
+.light .champion {
+  color: var(--text);
+}
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+.standings {
+  border-collapse: collapse;
+  background: var(--card);
+  border-radius: 1.6rem;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+.standings caption {
+  text-align: left;
+  font-weight: 700;
+  font-size: 2.4rem;
+  padding: 0.6rem 0;
+}
+.standings thead th,
+.standings td {
+  padding: 0.5rem 1rem;
+  text-align: right;
+}
+.standings thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.standings td.name,
+.standings thead th:nth-child(2) {
+  text-align: left;
+}
+.board-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+.board-side h2 {
+  margin: 0;
+  font-size: 2.4rem;
+}
+.next {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.next li {
+  background: var(--card);
+  border-radius: 1rem;
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-direction: column;
+  font-size: 1.8rem;
+}
+.next .when {
+  color: var(--muted);
+  font-size: 1.5rem;
+}
+.board-side .qr {
+  margin-top: auto;
+}
+.tv-gone {
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+}

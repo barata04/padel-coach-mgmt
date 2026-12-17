@@ -240,15 +240,13 @@ export function setSummary(
   return setOf(replayed(format, events), setIndex, times);
 }
 
-/** The whole match: its summary, each set's, and the momentum curve. */
-export function matchReport(
-  format: MatchFormat,
-  events: readonly MatchEvent[],
-  times?: EventTimes,
-): MatchReport {
-  const r = replayed(format, events);
-  const sets = r.state.sets.map((_, i) => setOf(r, i, times));
-  const match = summarise(
+/** The match's summary alone, without each set's or the momentum: for live views (S10 D5). */
+export function matchSummary(format: MatchFormat, events: readonly MatchEvent[]): Summary {
+  return matchOf(replayed(format, events));
+}
+
+function matchOf(r: ReplayOutput, times?: EventTimes): Summary {
+  return summarise(
     "match",
     null,
     r.points,
@@ -258,7 +256,17 @@ export function matchReport(
     r.state.sets.flatMap((_, i) => setLeads(r, i)),
     times,
   );
-  return { match, sets, momentum: momentumOf(r) };
+}
+
+/** The whole match: its summary, each set's, and the momentum curve. */
+export function matchReport(
+  format: MatchFormat,
+  events: readonly MatchEvent[],
+  times?: EventTimes,
+): MatchReport {
+  const r = replayed(format, events);
+  const sets = r.state.sets.map((_, i) => setOf(r, i, times));
+  return { match: matchOf(r, times), sets, momentum: momentumOf(r) };
 }
 
 function momentumOf(r: ReplayOutput): MomentumPoint[] {

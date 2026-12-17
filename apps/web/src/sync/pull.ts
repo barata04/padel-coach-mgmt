@@ -110,6 +110,11 @@ export async function rejectPendingForLease(db: AppDB, matchId: string) {
 
 /** Records who scores the match now; a lost lease freezes it here (ADR-004). */
 export async function applyLease(db: AppDB, matchId: string, lease: Lease, device: string) {
+  // Epochs only grow with each takeover (ADR-004). A lease older than the one this device holds
+  // comes from a pull that started before its takeover: applying it would undo the takeover and
+  // refuse the new scorer's pending points.
+  const known = (await db.matches.get(matchId))?.leaseEpoch;
+  if (known !== undefined && lease.epoch < known) return;
   if (lease.deviceId === device) {
     const rejected = await db.events
       .where("matchId")

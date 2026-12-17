@@ -27,8 +27,10 @@ FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20f
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/dist /srv
-# The base image can lag behind Alpine security fixes; pick them up at build time.
-RUN apk upgrade --no-cache && chown -R 65532:65532 /data /config
+# The base image can lag behind Alpine security fixes; pick them up at build time. CI passes the
+# day as APK_DAY, so a cached upgrade layer is at most a day old.
+ARG APK_DAY=unset
+RUN echo "packages as of $APK_DAY" && apk upgrade --no-cache && chown -R 65532:65532 /data /config
 USER 65532:65532
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

@@ -35,6 +35,7 @@ export function fixtureScore(m: SharedTournament["matches"][number]): PublicFixt
     winner: s.winner,
     points: finished ? null : { ...s.game.display },
     liveShareId: m.shareId,
+    serverTeam: finished || !s.server ? null : s.server.startsWith("A") ? "A" : "B",
   };
 }
 

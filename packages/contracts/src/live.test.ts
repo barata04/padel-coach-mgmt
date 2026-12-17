@@ -9,7 +9,7 @@ import {
   type Team,
 } from "@padel-coach-mgmt/scoring-engine";
 import { describe, expect, it } from "vitest";
-import { LiveMessage, LiveSnapshot, liveSnapshot } from "./live.ts";
+import { LiveMessage, LiveSnapshot, type LiveStats, liveSnapshot } from "./live.ts";
 
 const META = {
   pairs: { A: "Ana / Rui", B: "Eva / Luís" },
@@ -53,6 +53,29 @@ describe("liveSnapshot", () => {
     expect(s.serverTeam).toBe("A");
     expect(s.sideA).toBe("left");
     expect(s.pressure.decisive).toBe("golden");
+  });
+
+  it("carries the live pair stats it is given, and none otherwise (S10 D5, D6)", () => {
+    const r = replay(CLUB_STANDARD, [start, ...points("AAB")]);
+    if (!r.ok) throw new Error(r.error.code);
+    const both = (A: number, B: number) => ({ A, B });
+    const stats: LiveStats = {
+      pointsWon: both(2, 1),
+      servicePoints: both(3, 0),
+      servicePointsWon: both(2, 0),
+      breakPoints: both(0, 0),
+      breakPointsWon: both(0, 0),
+      longestRun: both(2, 1),
+      shots: null,
+    };
+    const s = liveSnapshot(r.state, { ...META, stats });
+    expect(s.stats).toEqual(stats);
+    expect(LiveSnapshot.parse(s)).toEqual(s);
+    expect(liveSnapshot(r.state, META)).not.toHaveProperty("stats");
+    const tagged = { ...stats, shots: { winners: both(1, 0), errors: both(0, 1) } };
+    expect(LiveSnapshot.parse(liveSnapshot(r.state, { ...META, stats: tagged })).stats).toEqual(
+      tagged,
+    );
   });
 
   it("shows advantage, and the star point on the third deuce", () => {

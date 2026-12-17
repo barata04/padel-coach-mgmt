@@ -9,6 +9,7 @@ export {
   LiveSet,
   type LiveSetStats,
   LiveSnapshot,
+  LiveStats,
   liveSnapshot,
   ShareRequest,
   ShareState,

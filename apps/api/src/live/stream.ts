@@ -3,11 +3,12 @@
 // instance gives the same answer. Every message is read from the database, never from a
 // notification.
 import { metrics } from "@opentelemetry/api";
-import { setSummary } from "@padel-coach-mgmt/analytics";
+import { matchSummary, type Summary, setSummary } from "@padel-coach-mgmt/analytics";
 import {
   type LiveMessage,
   type LiveSetStats,
   type LiveSnapshot,
+  type LiveStats,
   liveSnapshot,
 } from "@padel-coach-mgmt/contracts";
 import { type Db, eventsAfter, isStillShared, type StreamMatch } from "@padel-coach-mgmt/db";
@@ -50,6 +51,29 @@ const replayed = meter.createHistogram("padel.live.replayed", {
   unit: "{event}",
   advice: { explicitBucketBoundaries: [0, 1, 5, 20, 100, 500, 2000] },
 });
+
+/** A match summary's public part: pair level only, shots only when some point is tagged. */
+export function liveStatsOf(s: Summary): LiveStats {
+  const both = (f: (p: Summary["pairs"]["A"]) => number) => ({
+    A: f(s.pairs.A),
+    B: f(s.pairs.B),
+  });
+  return {
+    pointsWon: both((p) => p.pointsWon),
+    servicePoints: both((p) => p.servicePoints),
+    servicePointsWon: both((p) => p.servicePointsWon),
+    breakPoints: both((p) => p.breakPoints),
+    breakPointsWon: both((p) => p.breakPointsWon),
+    longestRun: both((p) => p.longestRun),
+    shots:
+      s.annotated > 0
+        ? {
+            winners: both((p) => p.winners + p.aces),
+            errors: both((p) => p.forcedErrors + p.unforcedErrors + p.doubleFaults),
+          }
+        : null,
+  };
+}
 
 /** A match's state as the events read so far leave it. */
 export class MatchFeed {
@@ -100,13 +124,21 @@ export class MatchFeed {
     return this.stats.value;
   }
 
+  /** The match's pair-level numbers so far (S10 D5, D6); none before the first point. */
+  private liveStats(): LiveStats | undefined {
+    if (this.state.status === "not_started") return undefined;
+    return liveStatsOf(matchSummary(this.match.format, this.events));
+  }
+
   snapshot(): LiveSnapshot {
+    const stats = this.liveStats();
     return liveSnapshot(this.state, {
       pairs: this.match.pairs,
       scheduledAt: this.match.scheduledAt,
       lastSeq: this.lastSeq,
       updatedAt: this.updatedAt,
       setStats: this.setStats(),
+      ...(stats ? { stats } : {}),
     });
   }
 

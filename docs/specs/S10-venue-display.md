@@ -1,6 +1,6 @@
 # S10 — Venue display (TV) and second-device stats
 
-> Status: **DRAFT** (2026-12-17). Open owner questions in §6. Do not implement until they're answered. S10b also depends on **ADR-027** (Proposed), which changes the single-writer model of ADR-004.
+> Status: **READY** (2026-12-17). The owner accepted every recommendation in §6 (D1–D12) and ADR-027 (option B) on 2026-12-17. S10a comes first; S10b follows (D1).
 
 ## 1. Goal
 At a venue, a **TV shows the live score** that people can read from across the club: one match per screen, or every court of a tournament on one board. Optionally the TV also shows **live statistics**, from the same events the scorer records. In a second step, **another person can record the statistics on their own device** while someone else scores, without either device waiting for the other.
@@ -19,7 +19,7 @@ Already settled, and not reopened here:
 | U2 | Everyone at a tournament | One TV with every live court, what's on next, and the standings between rounds. A QR code opens the same view on their phone. |
 | U3 | A club livestreaming a match | Unchanged: the S5 overlay in OBS. |
 | U4 | Spectators who like numbers | The TV in U1 also shows live pair statistics (points won, serve, breaks, runs; winners and errors when the match is tagged at L2 or L3). |
-| U5 | A coach or a second helper | Records how points end (L2/L3) on their own phone while the umpire or a player scores on another. **S10b, needs ADR-027.** |
+| U5 | A coach or a second helper | Records how points end (L2/L3) on their own phone while the umpire or a player scores on another. **S10b (ADR-027).** |
 
 ## 3. Scope
 ### S10a — TV display
@@ -43,7 +43,7 @@ Already settled, and not reopened here:
   - the minimum text size is set for reading at 5 m.
 - **Server:** the public snapshot gains pair-level **live stats** (D5), computed with `packages/analytics` when the snapshot is built. No new stream, endpoint or share id.
 
-### S10b — Second-device stats (after ADR-027 is accepted)
+### S10b — Second-device stats (ADR-027)
 - A **stats taker** joins a match from the match's menu on a second device and records L2/L3 tags for the points the scorer plays, using the existing L2 strip, L3 picker and tag mode (S6, S9a).
 - The scorer's device and the stats taker's device each write **their own log**, and neither can block the other (ADR-027 option B).
 - The scorer sees that someone is taking stats. Both devices, the TV and the Stats tab show the combined result.
@@ -71,10 +71,12 @@ Already settled, and not reopened here:
   - axe on both views;
   - "Show on TV" opens the right link.
 - **Budget:** the build fails if `display.html` grows past its budget (D2).
-- **S10b:** decided with ADR-027; at least the offline and conflict cases in ADR-027 §Consequences.
+- **S10b:** at least the offline and conflict cases in ADR-027 §Consequences.
 
-## 6. Open decisions (owner)
-| # | Topic | Recommendation (Claude) | Alternative |
+## 6. Decisions (owner, 2026-12-17)
+The owner accepted each recommendation as written.
+
+| # | Topic | Decision | Alternative (not chosen) |
 |---|---|---|---|
 | D1 | Slice split | **S10a** (TV display, U1–U4) first; **S10b** (second-device stats, U5) after ADR-027 is accepted. S10a needs no change to the event model. | One S10 |
 | D2 | Technology and budget | A **separate plain-TypeScript entry** like the overlay (S5 D3), sharing its stream client and score rendering. Budget **40 kB gzipped**, fonts excluded (the court board and standings need more than the overlay's 25 kB). | A React route inside the SPA (the whole app bundle and the service worker on a TV) |
@@ -98,4 +100,7 @@ Already settled, and not reopened here:
 5. `pnpm check` and the e2e suite pass in CI.
 
 ### S10b
-Set when ADR-027 is accepted.
+1. A stats taker records L2/L3 tags on a second device while another device scores, both able to work offline.
+2. Both logs reach the server in order and are never merged; a scorer's undo hides a tagged point's tags without rejecting them.
+3. The combined stats are the same on both devices, the TV and the server, whatever order the logs arrive in.
+4. `pnpm check` and the e2e suite pass in CI.

@@ -1,5 +1,5 @@
 # ADR-027: Recording statistics from a second device
-Status: Proposed
+Status: Accepted (owner, 2026-12-17)
 Date: 2026-12-17
 
 ## Context
@@ -28,7 +28,7 @@ Any solution must keep what ADR-004 protects: a scorer never waits for the netwo
   - No change.
   - But it doesn't serve U5.
 
-## Recommendation (Claude): Option B
+## Decision: Option B (owner, 2026-12-17)
 - The match gets an optional **stats log** with a **stats lease**:
   - claimed explicitly from the second device ("Take stats for this match"), online;
   - a takeover to another stats device follows ADR-004;
@@ -38,7 +38,7 @@ Any solution must keep what ADR-004 protects: a scorer never waits for the netwo
 - The SSE stream (ADR-007) carries both logs. Each stream keeps its own `seq` and `Last-Event-ID`, so replay stays gap-free per log.
 - Pending stats events behave like scorer events: rejected events go to the review screen and are never merged.
 
-## Consequences (if accepted)
+## Consequences
 - **Engine:** `replay` stays as it is. A new pure function in the scoring engine or analytics merges annotations from a second log into the point records, with tests first (CLAUDE.md). The rules:
   - precedence between the two logs;
   - tags on voided points are ignored;
@@ -52,7 +52,6 @@ Any solution must keep what ADR-004 protects: a scorer never waits for the netwo
 - **Tests:** both devices offline then online in either order; the scorer undoes a tagged point; a stats takeover with pending tags; two API instances.
 - **Unchanged:** ADR-004's rules for scoring, ADR-024's lease at creation, and ADR-008's single owner (the stats taker signs in as the owner until roles exist, S10 D11).
 
-## Open questions for the owner
-1. Accept Option B, or prefer A, C or D?
-2. S10 D11: the owner's account on a second device, or a revocable stats link without an account?
-3. S10 D12: the stats taker's tags win, or the latest tag across both logs?
+## Related decisions (owner, 2026-12-17)
+- S10 D11: the stats taker is the owner's account on a second device; no stats link without an account.
+- S10 D12: the stats taker's tags win for the points it tagged; the scorer's tags fill the rest.

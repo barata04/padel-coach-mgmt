@@ -32,7 +32,7 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-024 | Scorer lease claimed at match creation | **Accepted** (2026-12-15) | The device that creates a match holds its lease; only a takeover needs the network. Amends ADR-004. See `ADR-024-lease-claimed-at-creation.md` |
 | ADR-025 | API origin | **Accepted** (2026-12-15) | The API is served under `/api` on the web app's origin (Vite proxy in dev, Caddy in prod): first-party cookies, one passkey domain, no CORS. See `ADR-025-api-same-origin.md` |
 | ADR-026 | Public live links | **Accepted** (Claude, delegated, 2026-12-16) | Public scoreboard and overlay use a revocable share id (`/api/live/:shareId`); the owner's stream keeps ADR-007's path. Amends ADR-007's public path only. See `ADR-026-public-live-links.md` |
-| ADR-027 | Recording statistics from a second device | **Proposed** (2026-12-17) | A second, single-writer **stats log** per match with its own lease; derivation merges its annotations with the scorer's log. Keeps ADR-004's rules per log. See `ADR-027-second-device-stats.md` |
+| ADR-027 | Recording statistics from a second device | **Accepted** (2026-12-17) | A second, single-writer **stats log** per match with its own lease; derivation merges its annotations with the scorer's log. Keeps ADR-004's rules per log. See `ADR-027-second-device-stats.md` |
 
 ## Slice decisions
 
@@ -60,6 +60,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S9a/S9b — Deep analytics (delegated to Claude) | `specs/S9-deep-analytics.md` §5 (D1–D13); answers domain model Q1, Q3, Q4 | 2026-12-16 |
 | S9a — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §7 (B1–B10); B1 states the receiver rule | 2026-12-16 |
 | S9b — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §8 (E1–E8); E1 adds `mergedInto` to players | 2026-12-16 |
+| S10a/S10b — Venue display & second-device stats | `specs/S10-venue-display.md` §6 (D1–D12), all as recommended; S10b per ADR-027 | 2026-12-17 |
 
 ## Template
 

@@ -13,9 +13,9 @@ Status values: `Open` → `Proposed` → `Accepted` | `Rejected` | `Superseded b
 | ADR-005 | Backend framework | **Accepted** (2026-12-15) | Hono on Node |
 | ADR-006 | Database & data access | **Accepted** (2026-12-15) | PostgreSQL + Drizzle pinned to stable 0.45.x behind a repository layer. See `ADR-006-database-and-data-access.md` |
 | ADR-007 | Real-time transport | **Accepted** (2026-12-15) | POST up, SSE down (`id` = event seq, `Last-Event-ID` replay), Postgres LISTEN/NOTIFY as signal-only fan-out; NATS when triggers hit. See `ADR-007-real-time.md` |
-| ADR-008 | Auth | **Accepted** (2026-12-15) | Better Auth, self-hosted: passkeys + magic link (needs a transactional email provider). Single user first; roles admin / scorer / viewer later |
+| ADR-008 | Auth | **Accepted** (2026-12-15); amended 2026-12-17 | Better Auth, self-hosted: passkeys + magic link (needs a transactional email provider). Single user first; roles admin / scorer / viewer later. Amendment: `AUTH_DISABLED=true` switches sign-in off **for local development only** (every request is the owner; the API refuses it in production); on in `.env.example` |
 | ADR-009 | Hosting | **Accepted** (2026-12-15) | Production: Hetzner VPS + Docker Compose (ARM64 preferred, multi-arch images). On-demand AWS stack (Fargate/RDS/ALB) in OpenTofu, created and destroyed via CI. Homelab staging optional. See `ADR-009-hosting.md` |
-| ADR-010 | IaC / CI/CD / secrets / backups / observability | **Accepted** (2026-12-15) | OpenTofu (encrypted S3 state), cloud-init + SSH deploys with docker-rollout, Caddy, GitHub Actions + GHCR + Trivy/SBOM/cosign/Renovate, SOPS+age, WAL-G with monthly restore test, OpenTelemetry → Grafana Cloud, Telegram alerts. See `ADR-010-iac-cicd-observability.md` |
+| ADR-010 | IaC / CI/CD / secrets / backups / observability | **Accepted** (2026-12-15); §4 amended 2026-12-17 (PRs: lint, typecheck, commitlint only) | OpenTofu (encrypted S3 state), cloud-init + SSH deploys with docker-rollout, Caddy, GitHub Actions + GHCR + Trivy/SBOM/cosign/Renovate, SOPS+age, WAL-G with monthly restore test, OpenTelemetry → Grafana Cloud, Telegram alerts. See `ADR-010-iac-cicd-observability.md` |
 | ADR-011 | UI component library & styling | **Accepted** (2026-12-15) | shadcn/ui (Radix + Tailwind), with a custom "court-side" large-touch variant |
 | ADR-012 | Routing | **Accepted** (2026-12-15) | TanStack Router (type-safe routes and search params) |
 | ADR-013 | Server state | **Accepted** (2026-12-15) | TanStack Query |
@@ -62,6 +62,7 @@ Owner decisions that are scoped to one slice live in that slice's spec, not in a
 | S9b — decisions while building (delegated to Claude) | `specs/S9-deep-analytics.md` §8 (E1–E8); E1 adds `mergedInto` to players | 2026-12-16 |
 | S10a/S10b — Venue display & second-device stats | `specs/S10-venue-display.md` §6 (D1–D12), all as recommended; S10b per ADR-027 | 2026-12-17 |
 | S10a — decisions while building (Claude, for the owner) | `specs/S10-venue-display.md` §8 (B1–B10); B6 adds `uqr` (MIT) | 2026-12-17 |
+| Faster development (owner) | ADR-008 amendment (sign-in off locally via `AUTH_DISABLED`) and ADR-010 §4 amendment (PR CI without tests, images or stack rehearsal; those run on `main` and on demand). Also: Trivy accepts busybox CVE-2026-38754 until 2027-01-16 (`.trivyignore`) | 2026-12-17 |
 
 ## Template
 

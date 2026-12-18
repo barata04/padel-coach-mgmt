@@ -2,6 +2,11 @@ import { z } from "zod";
 
 /** The API's configuration, from the environment. Secrets come from SOPS-encrypted files (ADR-010). */
 export const Env = z.object({
+  /**
+   * Local development only (owner, 2026-12-17): every request is the owner's, with no passkey,
+   * secret or owner email needed. The API refuses to start with it in production.
+   */
+  AUTH_DISABLED: z.stringbool().default(false),
   PORT: z.coerce.number().int().default(3000),
   DATABASE_URL: z.url(),
   /** Signs session cookies. At least 32 characters. */
@@ -43,7 +48,24 @@ export const Env = z.object({
 });
 export type Env = z.infer<typeof Env>;
 
+/** Stands in for the secret and owner email when sign-in is off; no cookie is ever signed. */
+const NO_SIGN_IN = {
+  BETTER_AUTH_SECRET: "sign-in-is-off-for-local-development",
+  OWNER_EMAIL: "owner@example.test",
+} as const;
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const off = z.stringbool().safeParse(source.AUTH_DISABLED ?? "false");
+  if (off.success && off.data) {
+    if (source.NODE_ENV === "production" || source.APP_ENV === "production") {
+      throw new Error("AUTH_DISABLED is for local development only");
+    }
+    source = {
+      ...source,
+      BETTER_AUTH_SECRET: source.BETTER_AUTH_SECRET || NO_SIGN_IN.BETTER_AUTH_SECRET,
+      OWNER_EMAIL: source.OWNER_EMAIL || NO_SIGN_IN.OWNER_EMAIL,
+    };
+  }
   const r = Env.safeParse(source);
   if (!r.success) {
     // Names only: values may be secrets.

@@ -15,6 +15,12 @@ export async function findUserByEmail(db: Db, email: string) {
   return row ?? null;
 }
 
+/** The account when there is exactly one, else null (local development without sign-in). */
+export async function soleUser(db: Db) {
+  const rows = await db.select().from(user).limit(2);
+  return rows.length === 1 ? (rows[0] ?? null) : null;
+}
+
 /**
  * The owner's account, created ahead of the first passkey when demo data needs an owner (S7).
  * Passkey setup then finds it by email instead of creating one.

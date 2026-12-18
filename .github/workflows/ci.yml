@@ -1,9 +1,13 @@
 name: ci
 
+# Pull requests run lint, typecheck and commitlint only, for fast iteration (owner, 2026-12-17).
+# Tests, e2e, images and the stack rehearsal run on pushes to main (which gate releases) and on
+# demand: Actions > ci > Run workflow, on any branch.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -72,23 +76,27 @@ jobs:
       - name: Typecheck
         run: pnpm turbo run typecheck
       - name: Unit tests
+        if: github.event_name != 'pull_request'
         run: pnpm turbo run test
 
       - name: Get Playwright version
+        if: github.event_name != 'pull_request'
         id: playwright
         run: echo "version=$(pnpm --filter @padel-coach-mgmt/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request'
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @padel-coach-mgmt/web exec playwright install --with-deps chromium
       - name: Install Playwright system deps
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        if: github.event_name != 'pull_request' && steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @padel-coach-mgmt/web exec playwright install-deps chromium
       - name: Playwright e2e (phone, tablet, laptop; with the API and Postgres)
+        if: github.event_name != 'pull_request'
         run: pnpm turbo run e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -100,6 +108,7 @@ jobs:
   images:
     name: image ${{ matrix.app }} (${{ matrix.arch }})
     needs: check
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -216,6 +225,7 @@ jobs:
   stack:
     name: production stack (deploy, rollout, backups)
     needs: check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     env:
       REGISTRY: local

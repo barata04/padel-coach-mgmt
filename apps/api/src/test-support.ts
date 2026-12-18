@@ -15,6 +15,7 @@ import type { Mail } from "./mailer.ts";
 export const OWNER = "owner@example.test";
 
 export const testEnv = (url: string): Env => ({
+  AUTH_DISABLED: false,
   PORT: 0,
   SHUTDOWN_DRAIN_SECONDS: 0,
   SMTP_PORT: 587,

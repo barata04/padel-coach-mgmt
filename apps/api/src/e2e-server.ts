@@ -42,6 +42,7 @@ if (!second) {
 }
 
 const env: Env = {
+  AUTH_DISABLED: false,
   PORT: port,
   SHUTDOWN_DRAIN_SECONDS: 0,
   SMTP_PORT: 587,

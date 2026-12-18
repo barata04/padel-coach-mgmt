@@ -23,6 +23,11 @@ Hosting is split between a Hetzner VPS running Docker Compose (production) and a
 ### 4. CI/CD (GitHub Actions)
 - Images in **GHCR**, built multi-arch (amd64 + arm64) using **native ARM64 runners** where available, falling back to buildx/QEMU.
 - PR pipeline: lint, typecheck, unit tests, Playwright e2e (tablet viewports), build, IaC checks.
+  - **Amended 2026-12-17 (owner), for faster development:** pull requests run only lint,
+    typecheck, commitlint and the IaC checks. Unit, integration and e2e tests, the image builds
+    (Trivy, SBOM) and the production-stack rehearsal run on every push to `main`, which still
+    gates `release.yml`, and on demand (`workflow_dispatch`, any branch). Revert this when the
+    pace settles.
 - Supply chain: **Trivy** image scan (fail on high/critical with a fix available), **SBOM** with Syft, **cosign** keyless signing, **Renovate** for dependency updates.
 - Workflows: `ci.yml` (PRs), `release.yml` (main → build, sign, deploy prod), `aws-ondemand.yml` (manual up/down + scheduled forced teardown), `backup-verify.yml` (monthly).
 
